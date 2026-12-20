@@ -1,0 +1,1821 @@
+\documentclass[11pt,oneside,a4paper]{book}
+
+\usepackage[a4paper,
+            top=2cm, bottom=2cm,
+            inner=2.5cm, outer=1.5cm]{geometry}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\usepackage{amsmath,amsthm}
+\theoremstyle{definition}
+% \newtheorem{definition}{Definition}
+
+\algnewcommand\algorithmicforeach{\textbf{for each}}
+\algdef{S}[FOR]{ForEach}[1]{\algorithmicforeach\ #1\ \algorithmicdo}
+
+
+\usepackage{caption}
+\usepackage{minted}            % for syntax‑highlighted code blocks
+\setminted{
+  fontsize=\footnotesize,      % small code font
+  linenos,                     % line numbers
+  breaklines,                  % allow wrapping long lines
+  tabsize=4,                   % Rust uses 4‑space tabs
+  style=colorful               % try one of the built‑in styles
+}
+\usemintedstyle{borland}
+
+\usepackage{longtable}
+
+\usepackage{setspace}
+\setstretch{1}                  
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cleveref}
+\setlength{\marginparwidth}{2cm}
+\usepackage[colorinlistoftodos]{todonotes}
+
+\usepackage{bm}                  % bold math
+\usepackage{graphicx}            % includegraphics
+\graphicspath{{figures/}}            % all images live in figures/
+\usepackage{listings}            % code listings 
+\usepackage{caption}             % caption customization
+\usepackage{subcaption}
+\usepackage{booktabs}            % nicer tables
+\usepackage{xspace}              % for macro spacing
+
+\usepackage{lineno}
+
+\usepackage[
+  backend=biber,       
+  style=numeric,       
+  citestyle=numeric,   
+  sorting=none,              
+  isbn=false,          
+  doi=false,
+  sortcites=true
+]{biblatex}
+
+\addbibresource{refs.bib}  
+
+\input{cmds.tex}                 
+
+\setcounter{tocdepth}{2}
+
+\begin{document}
+% \linenumbers
+
+\pagestyle{plain}
+\thispagestyle{empty}
+\begin{center}
+  \begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.6\textwidth]{marchio_unitrento_colore_it_202002-eps-converted-to.pdf}
+  \end{figure}
+
+  \vspace{2 cm} 
+
+  \LARGE{Department of Information Engineering and Computer Science\\}
+
+  \vspace{1 cm} 
+  \Large{Bachelor's Degree in\\
+    Computer Science
+  }
+
+  \vspace{2 cm} 
+  \Large\textsc{Final Dissertation\\} 
+  \vspace{1 cm} 
+  \Huge\textsc{HGraph: A Rust Library for Hypergraphs\\}
+  %\Large{\it{Sub-title (optional)}}
+
+
+  \vspace{2 cm} 
+  \begin{tabular*}{\textwidth}{ c @{\extracolsep{\fill}} c }
+  \Large{Supervisor} & \Large{Student}\\
+  \Large{Prof. Marco Patrignani}& \Large{Michele Mattioli}\\
+  \end{tabular*}
+
+  \vspace{2 cm} 
+
+  \Large{Academic year 2024/2025}
+\end{center}
+\clearpage
+
+% === DEDICATION ===
+\thispagestyle{empty}
+\vspace*{5cm}
+\begin{center}
+  \emph{To my grandfather, Giorgio.}
+\end{center}
+\clearpage
+
+% === ACKNOWLEDGEMENTS ===
+\thispagestyle{empty}
+\begin{center}
+  {\bf \Huge Acknowledgements}
+\end{center}
+\vspace{1cm}
+\noindent
+I wish to express my profound gratitude to my parents, Letizia and Maurizio, and to my
+grandparents—Loretta and Floriano, “di Signa”, and Silvana and Giorgio, “di Firenze”—whose
+unwavering support and unconditional love have sustained me in every moment. I am also thankful to
+my closest friends and other family members for their constant encouragement. Finally, I extend my
+sincere thanks to Prof. Marco Patrignani, Prof. Alberto Montresor and my internship supervisor
+Francesco Lotito, Ph.D., who was always available to answer questions; I learned a great deal from
+him.
+\clearpage
+
+% === ABSTRACT ===
+\chapter*{Abstract}
+\label{abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+Hypergraphs have proved to be a powerful tool to model higher‑order networks, where interactions are
+not limited to pairs, but involve larger groups of units. A key method in network science for
+studying the microscale structure is motif analysis: network motifs are small, recurring patterns of
+interactions among a few nodes that occur significantly more often in the observed network than in a
+corresponding random‑graph null model. Higher‑order motifs extend this idea to hypergraphs—these are
+small sets of nodes connected not only by traditional edges but also by hyperedges that join three
+or more vertices.
+
+Here we introduce HGraph, an open‑source, performance‑oriented Rust library, providing both basic
+functionalities to create, format, and manipulate hypergraphs and advanced algorithms to count the
+exact frequency of higher‑order motifs, as well as combinatorial algorithms that generalize classic
+graph‑based methods to hypergraphs—all accessible through a user‑friendly command‑line interface. We
+improve the performance for computing the exact frequency of higher‑order motifs of order 3 and 4,
+comparing our results with Hypergraphx (HGX), the Python library to model higher-order networked
+systems which we take as main reference. We provide an extensive suite of benchmarks, made on a
+variety of datasets from different domains. We also extend the exact counting to higher‑order motifs
+with 5 and, for smaller datasets, 6 nodes. The software is available at
+\url{https://github.com/3michele/hgraph}.
+\noindent
+
+
+\clearpage
+
+% === TABLE OF CONTENTS ===
+\tableofcontents
+\clearpage
+
+% === CHAPTER 1: Introduction ===
+\chapter{Introduction}
+\label{cha:intro}
+\noindent
+This section presents a brief introduction to hypergraphs and how they allow to capture more
+information in complex systems (Section 1.1). Then we introduce the problems regarding the current
+computational methods and how HGraph improves them, (Section 1.2, Section 1.3, respectively),
+explaining the validation methods adopted to prove our contributions (Section 1.4). Finally, we
+describe the structure of the remaining part of the thesis (Section 1.5).
+
+\section{Context}
+\label{sec:context}
+\noindent
+Hypergraphs, which generalize classical graphs by allowing edges (\emph{hyperedges}) to connect any
+number of vertices, have emerged as a fundamental tool for modeling higher-order interactions in
+complex systems. First introduced by Berge in the context of combinatorics \cite{berge_first_frence,
+berge_first_english}, hypergraphs have been widely and deeply studied, and have since found
+applications across diverse areas, including database design \cite{hypergraph-db}, computational
+logic \cite{pretolani1996_efficiency}, and artificial intelligence \cite{NIPS2006_dff8e9c2,
+feng2019hypergraphneuralnetworks, yadati2019hypergcnnewmethodtraining}.
+
+In the field of network science--where entities such as individuals, transit hubs and atoms are
+represented as nodes, and their interactions, which could be, respectively, friendship, routes and
+bonds, as edges--traditional graph-based models capture only pairwise relationships. Some of the
+most established tools include graph theory, with metrics such as degree distribution, and
+centrality \cite{lovasz2012large, Bollobas1998}, statistical mechanics models
+\cite{Albert2002StatisticalMechanics}, temporal networks, which uses time-stamped edges to represent
+evolving interactions \cite{Holme_2012}, and multilayer networks, framing different types of
+relationships as interconnected layers \cite{BOCCALETTI20141, Kivela_2014}. Yet many real-world
+interactions are inherently group-based: an email thread may involve multiple recipients, research
+papers often have several coauthors, and social gatherings encompass whole groups rather than
+isolated pairs. Representing such multi-participant interactions with simple edges obscures the rich
+structure and dynamics of the underlying system, with a consequent loss of information.
+
+Addressing this limitation, Battiston et al. \cite{BATTISTON20201} proposed some other mathematical
+structures to capture genuine group-level dynamics: simplicial complexes \cite{lee2011topological}
+and, indeed, hypergraphs. By allowing edges (\emph{hyperedges}) to span any number of vertices,
+hypergraphs offer a natural, unifying framework for modeling higher-order structures and reveal
+deeper insights into phenomena such as information diffusion, synchronization, and community
+formation in complex systems.
+
+One of the most important theoretical tools for probing networks at their microscale—and for
+revealing the interplay between topology and dynamics in real-world systems—is motif analysis
+\cite{motifs-graphs-1}. Network motifs are small, recurring interaction patterns among a few nodes
+that appear in the observed network significantly more often than in a corresponding random-graph
+null model. Systems with similar functions tend to exhibit comparable over‑ and under‑represented
+motifs \cite{motifs-graphs-2}. Motif analysis has been applied across numerous
+fields—biology\cite{Alon2007, ShenOrr2002, Dobrin2004}, neuroscience \cite{Sporns2004}, medicine
+\cite{Chen2013}, social networks \cite{Honglin2014}, finance \cite{Saracco2016}, and ecology
+\cite{Bascompte2009, Simmons2019}.
+
+Over time, due to their practical importance, motif analysis has been generalized to accommodate
+richer network features—incorporating edge weights \cite{motifs-graphs-3}, temporal ordering of
+interactions \cite{motifs-graphs-4, motifs-graphs-5}, and multilayer structures
+\cite{motfs-graphs-6}. Still, these extensions remain confined to pairwise edges. To capture
+genuinely higher‑order relations, Lotito et al.\ \cite{Lotito_2022} introduced higher‑order motifs
+in hypergraphs: small sets of nodes connected not only by traditional edges but also by hyperedges
+that link three or more vertices. Recognizing the computational intensity of motif
+counting—equivalent in worst case to subgraph isomorphism, an NP‑complete problem \cite{Karp1972,
+GareyJohnson1979}—the same authors later developed both exact and approximation algorithms to
+enumerate higher‑order motifs efficiently in large hypergraphs \cite{lotito-2023-exact}.
+
+\section{Problem Statement}
+\label{sec:problem}
+\noindent
+The scientific literature has a lot to offer regarding the theoretical methods on hypergraphs, in
+terms of both a strong mathematical theory \cite{berge_first_english, math-hypergraphs-1,
+math-hypergraphs-2, math-hypergraphs-3, math-hypergraphs-4, math-hypergraphs-5, math-hypergraphs-6}
+and foundational results in network science \cite{BATTISTON20201, net-science-foundation-1,
+net-science-foundation-2, net-science-foundation-3}. In the last years, the incredible advances in
+technology have generated an unprecedented amount of relational data across a variety of domains,
+such as biology, computer science, chemistry and social networks. In parallel with theoretical and
+methodological progresses, a crucial role in advancing network science has been played by the
+development of efficient algorithms and computational tools to analyze networked data. The majority
+of the software is dedicated to model pairwise interactions; only recently there have been some
+relevant contributions \cite{Landry_XGI_2023, hyper-net-x, python-lib-1, python-lib-2, python-lib-3}
+to fill the gap between the interest in higher-order systems and the real computational frameworks,
+the most relevant of which is the Python library Hypergraphx (HGX) \cite{lotito2023hypergraphx},
+developed by Lotito et al. However, taking time performance into account, there are currently some
+limitations when computing the frequency of higher-order motifs and, in general, other algorithmic
+tasks on hypergraphs. For instance the exact computation of the frequency of motifs is only provided
+for the ones with 3 or 4 nodes, and datasets with millions of nodes and hyperedges often result
+unfeasible in a reasonable amount time. Additionally, all of the aforementioned libraries are
+written in Python thus, currently no solution exists for implementing hypergraphs and perform
+statistical and higher-order motifs analysis in Rust (with the exception of a few small crates,
+developed as personal projects, which do not provide the necessary tools).
+
+\section{Solution and Contributions}
+\label{sec:solution}
+\noindent
+To address these limitations, we introduce HGraph, an open source, performance-oriented, Rust
+library, providing the following contributions:
+
+\begin{enumerate}
+    \item The implementation of a safe and optimized, with zero-cost abstractions, set of tools
+    which allow to create, store, format and manipulate hypergraphs.
+    \item The implementation of both combinatorial (visit, shortest-path, connected components) and
+    motifs-related algorithms; the last ones come in two flavors: mono- and multi-thread.
+    \item The extension of the exact computation to motifs with 5 and, with respect to small
+    datasets, 6 nodes.
+    \item The comparison between the performance of Hypergraphx and HGraph for the computation of
+    the frequency of motifs with 3 and 4 nodes.
+    \item The runtime benchmarks for computing motif frequencies for orders 3 to 6.
+    \item A user-friendly CLI to facilitate the user experience when working with the library. 
+\end{enumerate}
+
+\section{Validation}
+\label{sec:validation}
+\noindent
+% Tests & documentation
+HGraph has been extensively tested, both with unit and integration tests, and documented, following
+the Rust guidelines.
+
+% Experiments 
+To demonstrate that it is both correct and efficient in terms of the time and memory required for
+the computation of higher-order motifs, we ran an extensive suite of experiments on real-world
+datasets of varying size and different domains, such as biology and co-authorship. Specifically, we
+selected 29 and 11 datasets to run the tests on undirected and directed hypergraphs, respectively.
+We extensively describe all the datasets used, with some basic statistic, in Appendix
+\ref{cha:appendix_dataset_details}.
+
+For what concerns the comparison with Hypergraphx, the current state of the art library for the
+analysis of higher-order network systems, in particular to exploit higher-order motifs, our library
+consistently outperforms it for both motifs of order 3 and 4.
+
+We also have provided measures for higher-order motifs of size 5 and 6, on the same datasets used to
+test motifs with 3 and 4 nodes. The reader will notice how augmenting the size of the motifs of
+interest produces a significant increase in the computational time required; thus, motifs on some
+datasets have resulted not computable with respect to our experiment procedures. We provide a
+complete description of the experimental setup and procedures, the computer specifications and the
+performance results in Section \ref{cha:evaluation}.
+
+\section{Outline}
+\label{sec:outline}
+\noindent
+The remaining of the work is organized as follows. After a general presentation of the basic
+concepts and definitions used throughout the whole work (Section \ref{cha:background}), we describe
+the main features of HGraph (Section \ref{cha:design}). We then analyze in detail the algorithms to
+compute the exact frequency of higher-order motifs of order 5 and 6 (Section
+\ref{cha:appendix_algorithmic_details}). We then illustrate the performance results regarding the
+computation of higher-order motifs, providing a comparison with Hypergraphx (Section
+\ref{cha:evaluation}). Finally, we discuss related work (Section \ref{cha:related}), conclusion and
+future work (Section \ref{cha:conclusion}).
+
+\clearpage
+
+\chapter{Background}
+\label{cha:background}
+\noindent
+
+This section contains some basic definitions which will result useful later on. First we define
+undirected and directed hypergraphs (Section \ref{sec:background-hypergraphs}). We then provide the
+concepts necessary to understand the combinatorial algorithms implemented by our library, since they
+rely on the notion of connectivity (Section \ref{sec:background-connectivity}). Finally, we define
+higher-order motifs and the problem of computing their frequencies (Section
+\ref{sec:background-motifs}).
+
+\section{Hypergraphs}
+\label{sec:background-hypergraphs}
+\begin{definition}[Hypergraph]
+    A hypergraph is a pair $\mathcal{H}=(V,E)$ where $V=\{v_1, v_2, \dots, v_n\}$ is the set of
+    \textit{vertices} (or \textit{nodes}) and $E = \{e_1, e_2, \dots, e_m\}$, with $e_i \subseteq V$
+    for $i=1, \dots, m$, is the set of \textit{hyperedges}.
+\end{definition}
+Clearly, when $|e_i|=2$ $\forall i \in \{1, \dots, m\}$, the hypergraph is a standard graph. While
+the size of a standard graph is uniquely defined by $n$ and $m$, the size of a hypergraph depends
+also on the cardinality of its hyperedges.
+
+\begin{definition}[Size of a hypergraph]
+    Given a hypergraph $\mathcal{H}=(V,E)$ we define the \textit{size} of $\mathcal{H}$ as the sum
+    of the cardinalities of its hyperedges:
+\[
+    size(\mathcal{H}) := \sum_{e_i \in E}|e_i|.
+\]
+\end{definition}
+
+Since our library takes into account also directed hypergraphs, we provide a formal definition of
+them.
+\begin{definition}[Directed hypergraph]
+    A \textit{directed hypergraph} $\mathcal{H}=(V,E)$ is a hypergraph with \textit{directed
+    hyperedges}, meaning each hyperedge $e \in E$ is an orderer pair $(X,Y)$ of non-empty subsets of
+    $V$; $X$ and $Y$ are said to be the \textit{tail} and the \textit{head} of \textit{e},
+    respectively.
+\end{definition}
+
+In the following, the tail and the head of a hyperedge $e$ will be denoted by $T(e)$ and $H(e)$,
+respectively. Note that the non-emptiness condition for both $X$ and $Y$ could be discarded; we
+added this constraint for two reasons: first, real datasets do not show that particular case, at
+least the ones we analyzed, and second, there are less pathological cases for what concerns the
+implementation of directed hypergraphs (e.g. in this way hashing always happens on non-empty
+collections). Figure \ref{fig:example-two-hypergraphs} shows two examples of hypergraphs.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.45\textwidth}
+    \includegraphics[width=\linewidth,keepaspectratio]{undirected-hypergraph.jpg}
+    \caption{Undirected hypergraph.}
+    \label{fig:undir}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.45\textwidth}
+    \includegraphics[width=\linewidth,keepaspectratio]{hypergraph-directed.png}
+    \caption{Directed hypergraph.}
+    \label{fig:dir}
+  \end{subfigure}
+  %
+  \caption{Two views of a hypergraph. Hypergraph in (a) has 10 vertices and 5 hyperedges, each one
+  with size 3, so its size is 15. Hypergraph in (b) has 7 vertices and 4 hyperedges. The formal
+  description of (a) is the following: $\mathcal{H}=(\{v_1,\dots,v_{10}\}, \{e_1, e_2, e_3, e_4,
+  e_5\})$, with $e_1=\{v_1, v_2, v_3\}$, $e_2=\{v_3, v_4, v_7\}$, $e_3=\{v_5, v_6, v_7\}$,
+  $e_4=\{v_7, v_8, v_9\}$, $e_5=\{v_5, v_9, v_{10}\}$. While the formal description of (b) is
+  $\mathcal{H}=(\{v_1, \dots, v_7\},\{e_1,e_2,e_3,e_4\})$ with $e_1=(\{v_1,v_2\},\{v_3,v_4\})$,
+  $e_2=(\{v_1,v_3\},\{v_5\})$, $e_3=(\{v_7\},\{v_3,v_4\})$, $e_4=(\{v_5\},\{v_6,v_7\})$.}
+  \label{fig:example-two-hypergraphs}
+\end{figure}
+
+\section{Paths and connection}
+\label{sec:background-connectivity}
+Even though the main contribution of this work is related to higher-order motifs discovery, our
+library also implements algorithms which rely on the notion of path and connectivity; here we extend
+these notions to the case of hypergraphs, considering both the undirected and directed case.
+
+\begin{definition}[Path on a undirected hypergraph]
+    Let $\mathcal{H}=(V,E)$ be a undirected hypergraph. A \emph{path} (or \emph{hyperpath}) $P_{st}$
+    of length $q$ in $\mathcal{H}$ is a sequence of nodes and hyperedges $P_{st} = (v_0, e_{i_0},
+    v_1, e_{i_1},\dots,e_{i_{q-1}}, v_q)$, where:
+    \[
+    s := v_0, \; t:=v_q \quad and \quad s \in e_{i_0}, \; t \in e_{i_q} \quad and \quad v_j \in
+    e_{i_{j-1}} \cap e_{i_{j}} \; \forall i=1,\dots,q{-}1
+    \]
+\end{definition}
+
+\begin{definition}[Path on a directed hypergraph]
+    Let $\mathcal{H}=(V,E)$ be a directed hypergraph. A \emph{path} (or \emph{hyperpath}) $P_{st}$
+    of length $q$ in $\mathcal{H}$ is a sequence of nodes and hyperedges $P_{st} = (v_0, e_{i_0},
+    v_1, e_{i_1},\dots,e_{i_{q-1}}, v_q)$ where:
+    \[
+    s := v_0, \; t:=v_q \quad and \quad s \in T(e_{i_0}), \; t \in H(e_{i_q}) \quad and \quad v_j
+    \in H(e_{i_{j-1}}) \cap T(e_{i_{j}}) \; \forall i=1,\dots,q{-}1
+    \]
+\end{definition}
+
+Nodes $s$ and $t$ are the \emph{origin} and the \emph{destination} of $P_{st}$, respectively, and we
+say that $t$ is \emph{connected} to $s$. If $t\in T(e_{i_0})$, then $P_{st}$ is said to be a
+\emph{cycle}; this is in particular true when $t=s$.
+
+For the notion of \emph{shortest path}, i.e. the one which cost less with respect to a specific cost
+function $w: E \rightarrow \mathbb{R}$, we have adopted the same approach used, in the most basic
+form, with graphs, where $w$ is additive, i.e., the cost of a path is equal to the sum of the weight
+of each hyperedge in that path: let $P_{st}=(s,e_0,\dots,e_k,t)$ be a path of length $k$, then we
+define the cost of $P_{st}$ as $c(P_{st})=w(e_0) \: + \: \dots \: + \:w(e_k)$.
+
+\section{Higher-order motifs}
+\label{sec:background-motifs}
+
+\begin{definition}[Vertex‐induced sub‐hypergraph]
+The sub‐hypergraph $\mathcal{H}[V']$ induced by the subset $V'\subseteq V$ is the pair $(V',E')$,
+where $E' \;=\; \{\,e\in E : e\subseteq V'\}$.
+\end{definition}
+Now we can define more formally the notions related to the \emph{isomorphism} problem, which is the
+fundamental theoretical tool underlying network motif discovery.
+
+\begin{definition}[Hypergraph isomorphism]
+Two hypergraphs $\mathcal{H}=(V,E)$ and $\mathcal{H}'=(V',E')$ are \emph{isomorphic} if they are
+identical modulo relabeling of the vertices. More formally, if there exists a bijection $ f\colon V
+\;\to\; V' $ such that $ e=\{u_1,\dots,u_n\}\in E $ if and only if $ e'=\{f(u_1),\dots,f(u_n)\}\in
+E'. $
+\end{definition}
+
+This allows us to define the notion of \emph{occurrence}.
+
+\begin{definition}[Occurrence]
+Given a hypergraph $\mathcal{H}=(V,E)$ and a smaller query hypergraph $Q=(V',E')$, the
+\emph{occurrences} of $Q$ in $\mathcal{H}$ are all the sub‐hypergraphs of $\mathcal{H}$ isomorphic
+to $Q$. We often refer to the number of occurrences of $Q$ in $\mathcal{H}$ as the \emph{frequency}
+of $Q$ in $\mathcal{H}$.
+\end{definition}
+
+Following the approach introduced by Lotito et al. \cite{Lotito_2022, lotito-2023-exact}, we can now
+define higher-order motifs.
+
+\begin{definition}[Higher-order motifs]
+    Higher-order motifs are patterns of connected sub-hypergraphs that occur in an observed
+    hypergraph $\mathcal{H}$ at a frequency that is significantly higher with respect to a null
+    model. We refer to the number of nodes involved in the pattern as the \textit{order} of a
+    higher-order motif.
+\end{definition}
+
+In mathematics, a \emph{null model} is a type of random object which satisfies a collection of
+constraints but which is otherwise taken to be an unbiasedly random structure. In general, it is
+used as a term of comparison, to verify whether the object in question displays some non-trivial
+features, i.e., properties that wouldn't be expected on the basis of chance alone or as a
+consequence of the constraints; in our case, the non-trivial features are higher-order motifs. Even
+if in our work we never used null models, neither we focused on the methods to generate them, an
+example of a null model of very high utility in the study of complex networks is the one proposed by
+Newmann and Girvan \cite{newman-2004}. This model generates a randomized version of the original
+graph rewiring all the edges at random, under the constraint that the expected degree of each vertex
+matches the degree of the vertex in the original graph.
+
+To perform a higher-order motif analysis of a system, one needs to (i) count the frequency of each
+query sub-hypergraph in a hypergraph, (ii) compare the frequency of each query sub-hypergraph with
+that observed in a null model (for instance the one proposed by Newmann), and (iii) evaluate the
+over- or under-expression of each query. In this work we improve the time required to perform the
+first step, i.e., motif discovery, therefore from now on we will use the terminology “higher-order
+motifs”, or simply “motifs”, to refer to all the possible patterns of sub-hypergraphs involving a
+certain number of nodes. In Figure \ref{fig:motifs-3-and-4} we show examples of the patterns that
+higher-order motifs with 3 and 4 nodes can assume.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.90\textwidth,keepaspectratio]{motifs-3-and-4.JPG}
+  \caption{On the left, all the possible patterns of higher-order interactions involving three
+  connected nodes. On the right, some examples of higher-order motifs of order 4. A colored section
+  indicates a hyperedge between the nodes belonging to that section.}
+  \label{fig:motifs-3-and-4}
+\end{figure}
+
+All in all, the problem of motif discovery involves finding and counting the occurrences of all the
+possible patterns of sub‐hypergraphs given a certain number of nodes.
+
+We conclude with one final definition, regarding the \emph{projected graph} of a hypergraph. 
+\begin{definition}[Projection of a hypergraph]
+    The projection of a hypergraph $\mathcal{H}=(V,E)$ is a graph $G=(V,E')$ with the same set of
+    vertices of $\mathcal{H}$ and such that $E=\{(u,v)\in V \times V : \exists \; e \in E. u\in e \;
+    \wedge \; v \in e\}$.
+\end{definition}
+By definition, in the projected graph, there exist an edge between two nodes $u$ and $v$ if they
+participate together in at least a hyperedge $e \in E$. In other words, every hyperedge $e \in E$ is
+replaced in $G$ with a clique.
+
+\clearpage
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\chapter{Tools}
+\label{cha:design}
+
+We describe now the main functionalities provided by HGraph. Section \ref{sec:tools-generic}
+contains the description of the main generic struct and the core functions it implements. Section
+\ref{sec:tools-combinatorial} and \ref{sec:tools-motifs} describe the combinatorial and
+motif-related functionalities. Section \ref{sec:tools-io} describes in which formats a hypergraph
+can be stored and parsed. Section \ref{sec:tools-cli} is about the CLI. In Section
+\ref{sec:tools-doc-tests} we discuss the methods adopted to augment the correctness of the code and
+to improve maintainability.
+
+
+\section{Generic Hypergraphs}
+\label{sec:tools-generic}
+
+All the functionalities of HGraph rely, at the core, on the generic \texttt{Hypergraph<T,W,N,E>}
+struct, parameterized by four type arguments. In Listing \ref{lst:hypergraph} we show the real
+struct definition. The first parameter, \texttt{T}, specifies whether the hypergraph is directed or
+undirected. \texttt{W} indicates whether edges carry weights and, if so, allows the weight type to
+be chosen by the user, subject only to trait bounds, e.g., the weight type has to be additive and
+implement an order relation. The final two parameters, \texttt{N} and \texttt{E}, state whether
+vertices and hyperedges carry metadata, and what are the types of those metadata. By leaning on the
+powerful type system of Rust, together with the traits we defined, these abstractions incur zero
+runtime overhead: code that manipulates metadata is simply unavailable when the corresponding type
+parameter is set to “no metadata”, same apply for the weights and the direction of hyperedges. When
+enabled, the metadata of nodes/hyperedges can be any types meeting our trait‑bound constraints,
+providing full genericity. By default, the hypergraph type has the weight and both metadata fields
+set to “no weight” and “no metadata” respectively, while the direction parameter \texttt{T} must
+always be specified when creating a new hypergraph. Following we provide a description of each
+field.
+\begin{itemize}
+    \item \texttt{warranty}: as the name suggests, it specifies which assumptions the methods that
+    hash the hyperedges to be inserted can make. This enum can have the following values, which
+    refer to the hyperedges provided by the user: \emph{None} (they may contain duplicates or may
+    not be sorted in non-decreasing order), \emph{Sorted} (it is guaranteed they are sorted in
+    non-decreasing order), \emph{Distinct} (it is guaranteed they are sets with distinct elements)
+    and \emph{Total} (they are both sorted in non-decreasing order and with distinct elements only).
+    Having a greater level of assurance allows the internal methods to make stronger assumptions,
+    thus it speeds up the insertion of a hyperedge.
+    \item \texttt{max\_id}: it is a positive integer value storing the highest edge ID ever assumed
+    by a hyperedge (internally each hyperedge is assigned to a unique edge ID); it is used when the
+    recycle deque \texttt{edge\_ids} is empty: the hyperedge to be inserted will take the value of
+    \texttt{max\_id} as its edge id; \texttt{max\_id} is then incremented by one.
+    \item \texttt{incidence}: it holds the incidence structure of the hypergraph, i.e., it encodes
+    the interactions between nodes and hyperedges. In the undirected case, it is a map from each
+    vertex \(u\) to the set of hyperedges \(\{e_1,\dots,e_{k_u}\}\) that contain \(u\). In the
+    directed case, \texttt{T::Incidence} provides two separate maps for each vertex:
+    \texttt{forward\_incidence}, which maps \(u\) to \(\{\,e\in E : u\in T(e)\}\), i.e., the
+    hyperedges where \(u\) is in the tail, and \texttt{backward\_incidence}, which maps \(u\) to
+    \(\{\,e\in E : u\in H(e)\}\), i.e., the hyperedges where \(u\) is in the head. In the actual
+    implementation, the incidence list relies on the internal IDs: each vertex $u$ is mapped to the
+    set of the IDs of its incident hyperedges, reducing memory usage.
+    \item \texttt{edge\_list}: it maps each hyperedge reference (\texttt{Arc} smart pointer) to its
+    edge ID.
+    \item \texttt{retrieve\_edge}: it maps each edge ID to a pair $(e, w)$, where $e$ is a reference
+    to the real hyperedge (as a collection of nodes) and $w$ is its weight, if any.
+    \item \texttt{edge\_ids}: it is a recycle deque which stores the edge IDs of the hyperedges
+    removed in the past, which will be assigned to new hyperedges when they are inserted in the
+    hypergraph.
+    \item \texttt{nodes\_metadata}: it maps each node to its metadata, if any. 
+    \item \texttt{edges\_metadata}: it maps each edge id to its metadata, if any. 
+\end{itemize}
+  Through the struct \texttt{Arc} and its \texttt{Clone} implementation we can create a reference
+  pointer for the location of a hyperedge in the memory heap while increasing its reference counter;
+  this allows to store the collection of nodes only once in the memory heap.
+
+\texttt{Hypergraph<T,W,N,E>} implements all methods to allow the user to have maximum control over
+it; these includes constructors to create a new hypergraph instance, methods to add and discard
+nodes and hyperedges, as well as methods to modify both weights and metadata. We also provided
+methods to compute some basic transformations, e.g., the transpose and the projected graph. It also
+implements all basic traits, such as \texttt{Clone}, to create a copy of a specific hypergraph, and
+\texttt{Display} and \texttt{Debug}, to print the hypergraph in a nice format. Finally, we provided
+a variety of small, but useful, queries, such as retrieve all the adjacent vertices to a specific
+node and compute the distribution of the sizes of the hyperedges.
+
+\begin{listing}[ht]
+  \caption{Definition of the generic \texttt{Hypergraph} struct in Rust}
+  \label{lst:hypergraph}
+  \begin{minted}{rust}
+#[derive(Clone)]
+pub struct Hypergraph<T, W = NoWeight, N = NoNodeMeta, E = NoEdgeMeta>
+where
+    T: HypergraphDirection,
+    W: WeightChoice,
+    N: NodeMetadataChoice,
+    E: EdgeMetadataChoice,
+{
+    pub(crate) warranty: Warranty,
+    pub(crate) max_id: EdgeId,
+    pub(crate) incidence: T::Incidence,
+    pub(crate) edge_list: FxHashMap<Arc<<T as EdgeDirection>::Edge>, EdgeId>,
+    pub(crate) retrieve_edge: FxHashMap<EdgeId, (Arc<<T as EdgeDirection>::Edge>, W)>,
+    pub(crate) edge_ids: VecDeque<EdgeId>,
+    pub(crate) nodes_metadata: N,
+    pub(crate) edges_metadata: E,
+}
+  \end{minted}
+\end{listing}
+
+\section{Combinatorial Algorithms}
+\label{sec:tools-combinatorial}
+
+We have generalized several classical graph algorithms to the higher-order setting. HGraph supports
+breadth‐first and depth‐first traversals (“visit” operations) that return enough information to
+reconstruct hyperpaths from a source to every reachable vertex. These implementations are based on
+the algorithm proposed by Gallo et al. \cite{gallo-directed}, where they used the idea of keep track
+of the discovered hyperedges each time, in order to not visit them again; given a hypergraphs
+$\mathcal{H}=(V,E)$ both implementations run in $O(size(\mathcal{H}))$. Connectivity queries—finding
+connected components in undirected hypergraphs and strongly connected components in directed
+ones—are implemented on top of these traversal routines. For shortest‐path queries, HGraph provides
+hypergraph versions of Dijkstra and Bellman–Ford algorithms, each recording predecessor information
+so that the full hyperpath can be recovered. Our Dijkstra implementation follows, again, the
+framework of Gallo et al. \cite{gallo-directed}, thus running in $O(size(\mathcal{H})\cdot \log|V|)$
+as proved by them, while our Bellman–Ford and Tarjan‐style strongly connected‐components algorithms
+adapt those ideas to the hypergraph context. The computational complexity of the generalized
+Bellman-Ford algorithm is, as we have currently implemented it, $O(size(\mathcal{H})\cdot |V|)$. The
+time complexities of the generalized connected components algorithms, for both undirected and
+directed hypergraphs, are both $O(size(\mathcal{H}))$, since they inherit the complexities of the
+BFS and DFS visit algorithms, respectively.
+
+\section{Higher-Order Motifs}
+\label{sec:tools-motifs}
+HGraph implements exact algorithms to count the frequency of higher-order motifs of order 3 through
+6. Motif computation is implemented for both undirected and directed hypergraphs, following the
+approach introduced by Lotito et al. \cite{lotito-2023-exact} and here generalized to exploit motifs
+of order 5 and 6 (see Appendix \ref{cha:appendix_algorithmic_details} for the algorithm details).
+Moreover, the user can specify the computation to be mono or multi thread, since the algorithms can
+be massively parallelized, with the latter speeding up performance by a huge margin, depending on
+the number of cores of the machine (for a quantified reference, see Section \ref{cha:evaluation}).
+
+All in all, the external API that the user will call looks like this: 
+\[
+    \texttt{compute\_motifs(hg: \&Hypergraph<T,W,N,E>, n: usize, boost: bool, esu: bool)}
+\]
+where \texttt{hg} is the hypergraph of interest, \texttt{n} is the order of interest of the motifs,
+\texttt{boost} states if the computation should be monothread (False) or multithread (True) and
+\texttt{esu} allows the user to enable (True) or disable (False) the last step of the algorithm,
+which computes the motifs involving only pairwise relations; indeed, the last parameter takes its
+name from the ESU algorithm \cite{wernicke2006} used to count them. The function returns the list of
+all the higher-order motifs of order \texttt{n} founded in \texttt{hg}, associated with their number
+of occurrences. That last step is the most computationally expensive (for both time and memory
+usage), and thus the user may prefer a faster computation at the expense of an approximate result.
+
+\section{Parsing and Serializing}
+\label{sec:tools-io}
+
+To facilitate interoperability, HGraph can read and write hypergraphs in four common formats: JSON,
+TXT, MessagePack, and TOML. For what concerns the JSON format, our parsers and serializers adhere to
+the same semantic conventions as Hypergraphx; this way, if a dataset, stored as a JSON array, is
+compatible with one of the two libraries, then it will be correctly interpreted also by the other
+one.
+
+\section{Command-Line Interface}
+\label{sec:tools-cli}
+
+Recognizing that many domain experts are not Rust programmers, and that ease of use is key to its
+widespread adoption and effective application, HGraph includes a user-friendly CLI. Users can
+construct and inspect hypergraphs, add or remove vertices and hyperedges, and invoke all
+combinatorial and motif‐related algorithms without writing Rust code. The CLI supports format‐aware
+file I/O, letting users load from or save to any of the supported serialization formats with a
+single flag.
+
+\section{Documentation, Testing, and Tutorials}
+\label{sec:tools-doc-tests}
+
+To ensure reliability and maintainability, HGraph is covered by extensive unit and integration
+tests. Every public type and function is documented following Rust conventions, complete with
+examples. The project’s repository includes tutorial notebooks and step‐by‐step guides demonstrating
+common workflows—especially for motif analysis and CLI usage—so new users can get up to speed
+quickly and contribute back to the codebase.
+
+
+\clearpage
+
+\chapter{Algorithmic details}
+\label{cha:appendix_algorithmic_details}
+\noindent
+This section describes the algorithms we have used to exploit higher-order motifs of order 5
+(Section \ref{sec:details-5}) and 6 (Section \ref{sec:details-6}), which are a generalization of the
+two exact algorithm proposed by Lotito et al. \cite{lotito-2023-exact} for motifs of order 3 and 4.
+We then show how to efficiently retrieve, given a set of nodes, the induced sub-hypergraph, and how
+we have solved the problem of assigning an isomorphism class to each motif (Section
+\ref{sec:induced-iso-class}). In Appendix \ref{cha:appendix-algo-generalization} we describe a
+further generalization of these algorithms and why we did not implement it.
+
+\section{Higher-order motifs of order 5}
+\label{sec:details-5}
+To count frequencies of higher-order motifs of order 5, we proceed in four sequential phases. First,
+we handle motifs whose largest hyperedge has size 5. Each such hyperedge already spans a valid
+five-node motif: we extract its induced sub‑hypergraph, assign it to its canonical class, increment
+the frequency map, and mark the node set as visited. These four instructions are common to each
+phase of the algorithms for both motifs of order 5 and 6, thus we gathered them together in the
+helper Algorithm \ref{alg:helper}. Once this pass is completed, we remove all size‑5 hyperedges from
+the hypergraph.
+
+In the second phase, we focus on motifs whose largest hyperedges are of size 4. For each one of
+those, we collect its incident hyperedges, i.e., those sharing at least one node with $e$, modulo
+$e$ itself, and for each neighbor $e'$ compute the union $e\cup e'$. Whenever this union contains
+exactly five nodes and has not been seen before, it induces a new motif, thus we proceed to update
+the frequency count. After processing all 4‑hyperedge expansions, we discard all size‑4 hyperedges.
+
+The third phase handles base hyperedges of size 3. Starting from each such $e$, we expand to five
+nodes in two stages. In the first inner loop we form $e_1 = e\cup e'$ for each neighbor $e'$ of $e$.
+If $|e_1|=5$ we process it immediately; if $|e_1|=4$ we enter a second loop over neighbors $e''$ of
+$e_1$, form $e_2 = e_1\cup e''$, and process whenever $|e_2|=5$. By requiring the union size to
+strictly increase at each step, we avoid redundant, if the union does not add any nodes, and invalid
+combinations, if the union has cardinality greater then 5. Once complete, we remove all size‑3
+hyperedges.
+
+Now that all motifs involving higher-order interactions have been discovered, we are interested in
+the ones with only pairwise interactions. We invoke the classical ESU algorithm \cite{wernicke2006}
+on the projected graph of the original hypergraph, considering only edges of size 2, to enumerate
+all 5‑vertex subgraphs. For each subgraph whose vertex set has not already been counted in earlier
+phases we increment its count by one.
+
+The first step has a time complexity linear in the number of hyperedges of size 5; the second step
+has a time complexity of $O(|E|^2)$ (linear in the number of hyperedges of size 4 and then linear
+for each hyperedge to explore its neighborhood); the third step has a time complexity of $O(|E|^3)$:
+considering the worst case, where the innermost for-loop is reached, we get
+
+\[
+\displaystyle \sum_{e \in E_3} \sum_{e' \in \mathcal{A}_e} \bigl|\mathcal{B}_{e'}\bigr| \le
+\displaystyle \sum_{e \in E_3} \bigl|E\bigr|^2 = O(|E_3| \cdot |E|^2) \subseteq O(|E|^3);
+\] the final step inherits the complexity of the ESU algorithm. 
+
+Formal description of the algorithm for higher-order motifs of order 5 is reported in Algorithm
+\ref{alg:order5}. Figure \ref{fig:motifs-5} shows some examples of the patterns that higher-order
+motifs of order 5 can assume.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.90\textwidth,keepaspectratio]{motifs-5.JPG}
+  \caption{Some possible patterns of higher-order motifs of order 5.}
+  \label{fig:motifs-5}
+\end{figure}
+
+\begin{algorithm}[t]
+\caption{Helper function to update $\mathcal{M}$ and $Vis$}
+\label{alg:helper}
+\begin{algorithmic}[1]
+  \Statex \textbf{Input: }frequency map of the motifs $\mathcal{M}$, hash set of the visited set of
+  nodes $Vis$, set of nodes $e$.
+  \Statex \textbf{Output: $\mathcal{M}$, $Vis$.} \Comment{Modified in place}
+
+  \Procedure{UPDATE}{$\mathcal{M}$, $Vis$, $e$}
+  \State $motif\gets$ sub-hypergraph induced by $e$
+  \State Let $\mathcal{C}_m$ be the isomorphism class of $motif$
+  \State $\mathcal{M}[\mathcal{C}_m]\;\mathrel{+}=1$
+  \State Add $e$ to $Vis$
+  \EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[t]
+\caption{Counting higher-order motifs of order 5}
+\label{alg:order5}
+\begin{algorithmic}[1]
+  \Statex \textbf{Input:} hypergraph $\mathcal{H}=(V,E)$.
+  \Statex \textbf{Output:} distribution of the frequency of the motifs of order 5.
+  \State Let $\mathcal{M}$ be the motifs frequency hash map
+  \State Let $\mathit{Vis}$ be the nodes hash set
+  \ForEach{$e\in E$ with $|e|=5$}
+    \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e$}
+  \EndFor
+  \State $\mathcal{H}\gets$ Discard all hyperedges of order 5 from $\mathcal{H}$
+  \ForEach{$e\in E$ with $|e|=4$}
+    \State $\mathcal{A}\gets\{\,e'\in E\setminus\{e\}\mid e'\cap e\neq\varnothing\}$ %
+    % \Comment{adjacent edges}
+    \ForEach{$e'\in \mathcal{A}$}
+      \If{$|e\cup e'|=5$ \textbf{and} $(e\cup e')\notin\mathit{Vis}$}
+        \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e\cup e'$}
+      \EndIf
+    \EndFor
+  \EndFor
+  \State $\mathcal{H}\gets$ Discard all hyperedges of order 4 from $\mathcal{H}$
+  \ForEach{$e\in E$ with $|e|=3$}
+    \State $\mathcal{A}\gets\{\,e'\in E\setminus\{e\}\mid e'\cap e\neq\varnothing\}$
+    \ForEach{$e'\in \mathcal{A}$}
+      \If{$|e\cup e'|=5$ \textbf{and} $(e\cup e')\notin\mathit{Vis}$}
+        \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e\cup e'$}
+      \ElsIf{$|e\cup e'|=4$}
+        \State $\mathcal{B}\gets\{\,e''\in E\setminus\{e,e'\}\mid e''\cap(e\cup
+        e')\neq\varnothing\}$
+        \ForEach{$e''\in \mathcal{B}$}
+          \If{$|e\cup e'\cup e''|=5$ \textbf{and} $(e\cup e'\cup e'')\notin\mathit{Vis}$}
+            \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e\cup e'\cup e''$}
+          \EndIf
+        \EndFor
+      \EndIf
+    \EndFor
+  \EndFor
+  \State $\mathcal{H}\gets$ Discard all hyperedges of order 3 from $\mathcal{H}$
+  \State $\mathcal{S}\gets \mathrm{ESU}(\mathcal{H},5)$
+  \ForEach{$subgraph = (V',E')\in \mathcal{S}$}
+    \If{$V'\notin\mathit{Vis}$}
+        \State Let $\mathcal{C}_m$ be the isomorphism class of $motifs$
+        \State $\mathcal{M}[\mathcal{C}_m]\;\mathrel{+}=1$
+        \State add $V'$ to $Vis$
+    \EndIf
+  \EndFor
+  \State \textbf{return} $\mathcal{M}$
+\end{algorithmic}
+\end{algorithm}
+
+
+
+
+
+\section{Higher-order motifs of order 6}
+\label{sec:details-6}
+
+Following the same logic as for order 5, to compute the frequency of higher-order motifs of order 6
+we perform five sequential phases. In each phase, we target motifs whose largest hyperedge has a
+given cardinality and then discard those hyperedges before proceeding.
+
+In the first step, every hyperedge of size 6 spans a valid six‐node set, since it is connented by
+definition. Once all size‐6 hyperedges have been processed, we discard them from the hypergraph. The
+second step handles motifs whose largest hyperedges have size 5. For each one of them, we examine
+all incident neighbors $e'$, minus $e$ itself, and consider the union $e\cup e'$. Whenever $|e\cup
+e'|=6$ and the node set is new, we extract, canonicalize, and count the motif. After having
+processed each hyperedge of size 5, we remove them from the hypergraph. The same “strictly
+increasing” union logic applies to both the third and fourth steps, which handle motifs whose
+largest hyperedges are of size 4 and 3, respectively. In particular, the fourth phase—unlike the
+third—requires three nested loops: starting from a size‑3 hyperedge, we join one neighbor at a time,
+each union strictly growing the node‐set, until we reach all six vertices, which form a valid
+candidate node-set, and then proceed to retrieve the induced sub-hypergraph. The last step is to
+consider only pairwise interactions, and we rely again on ESU.
+
+The first step has a time complexity linear in the number of hyperedges of size 6; the second step
+has a time complexity of $O(|E|^2)$ (linear in the number of hyperedges of size 5 and then linear
+for each hyperedge to explore its neighborhood); the third step has a time complexity of $O(|E|^3)$,
+like the penultimate step in the algorithm for motifs of order 5, except at this step we are
+considering motifs whose largest hyperedge has size 4 instead of 3; the fourth step has a time
+complexity of $O(|E|^4)$: considering the worst case, where the innermost for-loop is reached, we
+get
+\[
+\displaystyle \sum_{e \in E_3} \sum_{e' \in \mathcal{A}_e} \sum_{e'' \in \mathcal{B}_{e'}}
+\bigl|\mathcal{C}_{e''} \bigr| \le \displaystyle \sum_{e \in E_3} \bigl|E\bigr|^3 = O(|E_3| \cdot
+|E|^3) \subseteq O(|E|^4);
+\] the final step inherits the complexity of the ESU algorithm. A formal description of the
+algorithm for higher-order motifs of order 6 is reported in Algorithm \ref{alg:order6}. Figure
+\ref{fig:motifs-6} illustrates several example patterns that order‑6 higher‑order motifs can assume.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.90\textwidth,keepaspectratio]{motifs-6.JPG}
+  \caption{Some possible patterns of higher-order motifs of order 6.}
+  \label{fig:motifs-6}
+\end{figure}
+
+\begin{algorithm}[t]
+\caption{Counting higher-order motifs of order 6}
+\label{alg:order6}
+\begin{algorithmic}[1]
+  \Statex \textbf{Input:} hypergraph $\mathcal{H}=(V,E)$.
+  \Statex \textbf{Output:} distribution of the frequency of the motifs of order 6.
+  \State Let $\mathcal{M}$ be the motifs frequency hash map
+  \State Let $\mathit{Vis}$ be the nodes hash set
+  \ForEach{$e\in E$ with $|e|=6$}
+    \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e$}
+  \EndFor
+  \State $\mathcal{H}\gets$ Discard all hyperedges of order 6 from $\mathcal{H}$
+  \ForEach{$e\in E$ with $|e|=5$}
+    \State $\mathcal{A}\gets\{\,e'\in E\setminus\{e\}\mid e'\cap e\neq\varnothing\}$
+    \ForEach{$e'\in \mathcal{A}$}
+      \If{$|e\cup e'|=6$ \textbf{and} $(e\cup e')\notin\mathit{Vis}$}
+        \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e\cup e'$}
+      \EndIf
+    \EndFor
+  \EndFor
+  \State $\mathcal{H}\gets$ Discard all hyperedges of order 5 from $\mathcal{H}$
+  \ForEach{$e\in E$ with $|e|=4$}
+    \State $\mathcal{A}\gets\{\,e'\in E\setminus\{e\}\mid e'\cap e\neq\varnothing\}$
+    \ForEach{$e'\in \mathcal{A}$}
+      \If{$|e\cup e'|=6$ \textbf{and} $(e\cup e')\notin\mathit{Vis}$}
+        \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e\cup e'$}
+      \ElsIf{$|e\cup e'|=5$}
+        \State $\mathcal{B}\gets\{\,e''\in E\setminus\{e,e'\}\mid e''\cap(e\cup
+        e')\neq\varnothing\}$
+        \ForEach{$e''\in \mathcal{B}$}
+          \If{$|e\cup e'\cup e''|=6$ \textbf{and} $(e\cup e'\cup e'')\notin\mathit{Vis}$}
+            \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e\cup e'\cup e''$}
+          \EndIf
+        \EndFor
+      \EndIf
+    \EndFor
+  \EndFor
+  \State $\mathcal{H}\gets$ Discard all hyperedges of order 4 from $\mathcal{H}$
+
+  \ForEach{$e\in E$ with $|e|=3$}
+    \State $\mathcal{A}\gets\{\,e'\in E\setminus\{e\}\mid e'\cap e\neq\varnothing\}$
+    \ForEach{$e'\in \mathcal{A}$}
+      \If{$|e\cup e'|=6$ \textbf{and} $(e\cup e')\notin\mathit{Vis}$}
+        \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e\cup e'$}
+      \ElsIf{$|e\cup e'|=5$}
+        \State $\mathcal{B}\gets\{\,e''\in E\setminus\{e,e'\}\mid e''\cap(e\cup
+        e')\neq\varnothing\}$
+        \ForEach{$e''\in \mathcal{B}$}
+          \If{$|e\cup e'\cup e''|=6$ \textbf{and} $(e\cup e'\cup e'')\notin\mathit{Vis}$}
+            \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e\cup e'\cup e''$}
+          \EndIf
+        \EndFor
+        \algstore{motifs6}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[t]
+\begin{algorithmic}
+    \algrestore{motifs6}
+        \ElsIf{$|e\cup e'|=4$} 
+            \State $\mathcal{B}\gets\{\,e''\in E\setminus\{e,e'\}\mid e''\cap(e\cup
+            e')\neq\varnothing\}$
+        
+            \ForEach{$e'' \in \mathcal{B}$} 
+                \If{$\lvert e''\cup e'\cup e\rvert=6$ \textbf{and} $(e''\cup e'\cup
+                e)\notin\mathit{Vis}$}
+                \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e\cup e'$}
+                
+                \ElsIf{$\lvert e''\cup e'\cup e\rvert=5$}
+                    \State $\mathcal{C}\gets\{\,e'''\in E\setminus\{e,e',e''\}\mid e'''\cap(e\cup
+                    e'\cup e'')\neq\varnothing\}$
+                    \ForEach{$e'''\in \mathcal{C}$}
+                        \If{$\lvert e'''\cup e''\cup e'\cup e\rvert=6$ \textbf{and} $(e'''\cup
+                        e''\cup e'\cup e)\notin\mathit{Vis}$}
+                        \State \Call{UPDATE}{$\mathcal{M},\,\mathit{Vis},\,e\cup e'$}
+                        \EndIf
+                    \EndFor
+                \EndIf
+            \EndFor
+        \EndIf
+    \EndFor
+  \EndFor
+  \State $\mathcal{H}\gets$ Discard all hyperedges of order 3 from $\mathcal{H}$
+  \State $\mathcal{S}\gets \mathrm{ESU}(\mathcal{H},6)$
+  \ForEach{$subgraph = (V',E')\in \mathcal{S}$}
+    \If{$V'\notin\mathit{Vis}$}
+        \State Let $\mathcal{C}_m$ be the isomorphism class of $subgraph$
+        \State $\mathcal{M}[\mathcal{C}_m]\;\mathrel{+}=1$
+        \State add $V'$ to $Vis$
+    \EndIf
+  \EndFor
+  \State \textbf{return} $\mathcal{M}$
+\end{algorithmic}
+\end{algorithm}
+
+
+
+
+\section{Induced sub-hypergraph and isomorphism class}
+\label{sec:induced-iso-class}
+Counting higher‑order motifs of order $k$ in a hypergraph reduces to three sub‑tasks: (i) enumerate
+every connected sub‑hypergraph induced by $k$ distinct vertices; (ii) assign each sub‑hypergraph to
+its isomorphism class (canonical motif) and (iii) accumulate global frequency counts per class.
+
+The extraction of a vertex‑induced sub‑hypergraph is implemented via constant‑time membership
+checks, following the approach proposed by Lotito et al \cite{lotito-2023-exact}. We begin by
+inserting every hyperedge $e\in E$ into a hash map, so that testing whether a given vertex subset
+forms an edge requires $O(1)$ time. Then, for any query set $V'$ we enumerate all of its nontrivial
+subsets, which are exactly $2^{|V'|} - |V'| - 1$, since the empty and singleton sets are excluded,
+and simply look each one up in the hash map. The subsets that succeed are collected, sorted, and
+returned as the induced sub‑hypergraph on $V'$. Since $|V| \le 6$ the whole procedure runs in
+constant time.
+
+For the assignment of an isomorphism class to a connected sub-hypergraph of order $k$ we rely on a
+hash map, since $k$ is small ($\le 6$). With respect to motifs of order 3 and 4, the approach, as
+proposed again by Lotito et al. \cite{lotito-2023-exact}, is the following: we start by enumerating
+all possible sub-hypergraphs patterns on vertices $\{1, \dots,k\}$. As shown by Lotito et al.
+\cite{Lotito_2022}, the total number of these patterns is $2^{2^k-k-1}$, i.e., they grow
+super-exponentially. We then discard all sub-hypergraph configurations which are not connected via a
+BFS on the projected graph of each sub-hypergraph.
+
+We then consider all possible valid relabelings (which are at most $k!$) of each motif. A valid
+relabeling of a candidate motif is when all the hyperedges are sorted in increasing order. This is
+important because the same sub-hypergraph can be stored with different labels on the vertices. For
+each motif-pattern we identify the lexicographical smallest, which will become the \emph{canonical}
+representative for that specific pattern. We then create two hash maps:
+\begin{itemize}
+    \item $\texttt{Mapping}: \{\text{Canonical motif}\} \rightarrow \{\text{Set of its labeled
+    variants}\}$
+    \item $\texttt{Labeling}: \{\text{Labeled variant}\} \rightarrow \mathbb{N}$
+\end{itemize}
+ Every time a motif is found by the algorithms described by Lotito et al. \cite{lotito-2023-exact},
+ its nodes are relabeled according to the node-set $\{1, \dots, k\}$ and a single lookup in
+ \texttt{Labeling} is performed, to increment its count. The final count of each canonical motif is
+ the sum of all the entries of the hash map that belong to the same isomorphism class. Considering
+ the sizes of the sub-hypergraphs involved, we get that the total number of motif candidates is 16
+ and 2048 for higher-order motifs of order 3 and 4, respectively; thus, we can assume that the whole
+ process of initialization of these two hash maps incurs in constant time.
+
+When moving to higher-order motifs of order 5 and 6, things complicate a bit. The initialization
+discussed above becomes infeasible: the total number of candidate sub-hypergraphs to process would
+be $67\,108\,864$ and $\approx 1.44\times10^{17}$ for motifs of order 5 and 6, respectively.
+Even without considering all the intermediate steps discussed above—such as the connectivity check
+and the enumeration of all \(k!\) relabelings—the eager initialization clearly becomes infeasible
+for motifs of order 6, without taking into account supercomputers. For \(k=5\), the \(67\,108\,864\)
+candidate sub‑hypergraphs alone do not seem prohibitive at first glance; however, because each
+candidate requires a BFS connectivity check and $5! =120$ relabelings, the computation quickly
+becomes impractical. Indeed, we attempted the original initialization for order‑5 motifs on the same
+server used for our experiments (see Section \ref{sub:setting-experiments} for the specifications),
+and after one hour it was still running—far too long for a mere setup phase.
+
+To overcome this bottleneck, we adopted a “lazy”, or “on‑the‑fly”, canonicalization approach. Rather
+than precomputing all motif classes, we maintain only a single hash map
+
+\[
+  \texttt{Labeling} : \{\text{canonical motif}\} \;\rightarrow\; \mathbb{N}.
+\]
+
+Whenever the enumeration routine encounters a new set of \(k\) vertices, it induces the
+corresponding sub‑hypergraph, relabels its vertices to \(\{1,\dots,k\}\), and gathers all hyperedges
+in a sorted list. Rather than looking up variants in a prebuilt table, we immediately compute the
+canonical form by applying each of the at most \(k!\) permutations and selecting the
+lexicographically smallest sub-hypergraph. The canonical motif is then used as the key in
+\texttt{Labeling}, whose counter we increment by one. Moreover, real‑world hypergraphs realize only
+a tiny fraction of the total number of valid motifs patterns $m(k)$ of a certain order $k$ (which is
+already way less than \(2^{2^k-k-1}\)), so the number of on‑the‑fly canonicalizations remains small
+and grows only with the distinct shapes actually observed. In this way, all isomorphism resolution
+happens exactly when a motif is found, eliminating the infeasible initialization step and
+dramatically reducing both memory overhead and total runtime—making exact enumeration of order‑5 and
+order‑6 motifs practical even on large hypergraphs.
+
+
+
+
+
+
+
+
+
+
+
+
+\chapter{Performance Evaluation}
+\label{cha:evaluation}
+
+In this chapter, we report the results and discuss the findings from our experiments on higher-order
+motifs in hypergraphs. We begin by describing the experimental setup and the assumptions we made
+(Section \ref{sub:setting-experiments}). Next, we present timing results for motifs of orders 3 and
+4 and compare these with the performance of Hypergraphx (Section \ref{sub:evaluation-motifs-3-4}).
+Finally, we consider the benchmarks for motifs of orders 5 and 6 (Section
+\ref{sub:evaluation-motifs-5-6}).
+
+
+\section{Experimental Setup}
+\label{sub:setting-experiments}
+
+All experiments were conducted on two identical servers in the Department of Information Engineering
+and Computer Science at the Univerisity of Trento. Each server was an Intel-compatible
+\texttt{x86\_64} virtual machine (KVM full virtualization) with one socket of eight physical cores
+(no SMT) clocked at 2.2 GHz, 256 KiB L1d plus 256 KiB L1i cache per core, 32 MiB L2 cache (per
+core), 16 MiB shared L3 cache, and 94 GiB of RAM. The operating system was Ubuntu 20.04.6 LTS
+running the Linux 5.4.0-200-generic kernel.
+
+Each reported time is the average over 20 independent runs on the same dataset to ensure
+reliability. We reserved exclusive use of the servers during all mono and multi threading tests to
+prevent contention and its impact on performance measurements. A hard time limit of 120 hours (5
+days) was imposed on each run; computations exceeding this limit were aborted, and motifs of that
+order were marked as infeasible for the given dataset.
+
+Our benchmarks include 29 undirected and 11 directed hypergraph datasets drawn from diverse domains.
+Detailed descriptions and basic statistics for each dataset appear in Appendix
+\ref{cha:appendix_dataset_details}.
+
+\section{Motifs of order 3 and 4}
+\label{sub:evaluation-motifs-3-4}
+
+Tables~\ref{tab:performance-undirected-3-4} and~\ref{tab:performance-directed-3-4} report the
+running times, in seconds, of HGraph and Hypergraphx on our suite of undirected and directed
+datasets, respectively, for motifs of orders 3 and 4. To make a fair comparison, we matched the
+default settings of Hypergraphx: ESU enumeration, which discovers all motifs involving only pairwise
+interactions, was enabled on undirected hypergraphs (\texttt{esu} = True) and disabled on directed
+hypergraphs (\texttt{esu} = False). Since ESU is the most expensive phase of the motif-counting
+pipeline, this choice ensures that we compare equivalent workflows.
+
+When using a single thread, we show that HGraph is faster than Hypergraphx on every dataset.
+Tables~\ref{tab:ratios-undirected} and~\ref{tab:ratios-directed} show the ratio of each Hypergraphx
+time to the correspondent HGraph time for the undirected and directed case, respectively. In the
+undirected setting, HGraph is on average 29× faster for order-3 motifs and 36× faster for order-4
+motifs; its best single-thread speedup is 51× for order 3 (with the threads-math-sx dataset) and 54×
+for order 4 (with the kaggle-whats-cooking dataset). In the directed setting, despite having fewer
+datasets, HGraph still achieves average speedups of 25× for order 3 and 28× for order 4, with
+maximum gains of 30× and 35.7× (both on the email-eu dataset for orders 3 and 4, respectively).
+
+With multi-threaded execution, the advantage of HGraph grows substantially. On undirected datasets
+HGraph outperforms Hypergraphx by an average factor of 109× for order 3 and 147× for order 4; the
+largest multithreaded speedups are 186× on the dawn dataset for order 3 and 223× on the
+hypertext-conference dataset for order 4. All ratios exclude any dataset where one library failed to
+produce a valid timing. Although Hypergraphx lacks multithreading support, our multi‐threaded
+timings are being compared against its single‐threaded results; we include this comparison because
+(i) multithreading is a core feature of HGraph, and (ii) it shows the advantages of adopting it,
+since the phases in the pipeline to compute higher-order motifs can tremendously be parallelized;
+this is true for both the original algorithms for motifs of order 3 and 4 and the extensions to
+orders 5 and 6 that we provided.
+
+Hypergraphx exceeded our 120 h time limit on two undirected datasets (tags-stack-overflow and
+threads-stack-overflow) for order 3, and on four undirected datasets (all three “threads” datasets
+plus tags-stack-overflow) for order 4. HGraph successfully completed order-3 motif counts on every
+dataset but also timed out on tags-stack-overflow and threads-math-sx. Specifically, they hit RAM or
+swap limits, marked with (*) and (**), respectively; exceeding the swap limits causes the forced
+termination of the program by the OS, while saturating the RAM causes to use the swap space, indeed,
+slowing down tremendously each single instruction whenever a page fault occurs. All directed-case
+runs terminated within the time limit for both libraries.
+
+These results demonstrate that HGraph not only accelerates exact motif discovery by one to two
+orders of magnitude, but also scales more robustly across both undirected and directed hypergraphs.
+
+\section{Motifs of order 5 and 6}
+\label{sub:evaluation-motifs-5-6}
+Tables~\ref{tab:motifs-undirected-5-6} and~\ref{tab:motifs-directed-5-6} report multithreaded
+runtimes, in seconds, registered by HGraph for exact enumeration of order-5 and order-6 motifs on
+undirected (\texttt{esu} = True) and directed (\texttt{esu} = False) hypergraphs, respectively. All
+symbol conventions are the same of Section \ref{sub:evaluation-motifs-3-4}, with “F” now indicating
+runs where ESU was deliberately disabled to avoid memory exhaustion and to give a “second-chance”
+whenever a test was early terminated by the OS, due to exceeding the swap space, or exceeded time
+limits.
+
+On our 29 undirected datasets, order-5 enumeration completed on 22 network datasets. Order-6
+enumeration completed on 16 datasets, with the \texttt{esu} parameter set to False in 4 of those
+cases to prevent out of memory failures. Even with the ESU procedure turned off, the combinatorial
+explosion forced early OS kills or timeouts on some datasets, as shown in Table
+\ref{tab:motifs-undirected-5-6}. All tags- and threads-data, along with the dawn dataset, where
+terminated by the OS in both cases. Coauthorship data resulted feasible for motifs of order 5, but
+saturated the swap space with respect to motifs of order 6; the same applies for email-eu. Finally,
+we were able to exploit motifs of order 5 for both contact-primary-school and sfhh-conference; when
+moving to the 6-node motifs, they were not terminated abruptly by the OS, however their computation
+exceeded time limits, also because they both used the swapping space.
+
+Among the feasible cases, 5-node motif enumeration is roughly 300× slower than 4-node enumeration,
+and 6-node enumeration about 14 000× slower, highlighting the steep cost of exact higher-order
+motifs in large undirected systems. Moreover, these two values would clearly increase if we would
+have also the time results for the unfeasible datasets with hundreds of thousands, or even millions,
+of interactions.
+
+For the 11 directed datasets, HGraph succeeded on 7 networks for motifs of order 5, and 5 for motifs
+of order 6. All three Bitcoin snapshots and the qna-server dataset were terminated due to memory
+exhaustion, with respect to both motifs of order 5 and 6, and additional mid-sized networks, e.g.,
+qna-math and email data, became infeasible for 6-node motifs. Focusing just on the 5-node results
+(since too few 6-node runs completed), we find that enumerating 5-node motifs is on average 15 954×
+more expensive than enumerating 4-node motifs on the same directed datasets. For example, on
+email-enron the multithreaded size-5 enumeration (2 775.86 s) is around 108 432× slower than the
+corresponding size-4 run (0.0256 s).
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Dataset & HGX 3 & HGraph 3 & HGraph 3 M & HGX 4 & HGraph 4 & HGraph 4 M \\
+    \midrule
+    coauth-DBLP & 180.78 & 7.62 & 1.62 & 4\,065.78 & 120.12 & 24.52 \\
+    coauth-MAG-Geology & 44.78 & 1.82 & 0.52 & 732.78 & 19.12 & 4.52 \\
+    coauth-MAG-History & 23.78 & 0.97 & 0.26 & 728.78 & 21.12 & 4.72 \\
+    congress-bills & 22.78 & 1.01 & 0.17 & 1\,663.78 & 57.12 & 8.12 \\
+    contact-hs & 6.88 & 0.298 & 0.04 & 321.78 & 11.72 & 1.62 \\
+    contact-hs-one-class & 0.356 & 0.0084 & 0.003 & 5.70 & 0.143 & 0.045 \\
+    contact-primary-school & 19.58 & 1.16 & 0.17 & 1\,566.78 & 60.42 & 8.82 \\
+    contact-sfhh-conference& 22.78 & 1.25 & 0.18 & 2\,103.78 & 78.12 & 11.32 \\
+    contact-workplace & 0.37 & 0.0127 & 0.0033 & 9.89 & 0.277 & 0.063 \\
+    dawn & 599.78 & 18.12 & 3.22 & 99\,424.78 & 2\,727.12 & 479.12 \\
+    email-enron & 0.31 & 0.01 & 0.003 & 7.94 & 0.22 & 0.06 \\
+    email-eu & 40.48 & 1.99 & 0.30 & 3\,896.78 & 145.12 & 22.82 \\
+    hospital-lyon & 1.04 & 0.035 & 0.008 & 30.98 & 0.85 & 0.18 \\
+    house-bills & 7.28 & 0.32 & 0.047 & 360.78 & 12.32 & 1.78 \\
+    house-committees & 0.0015 & 0.00004 & 0.00036 & 0.82 & 0.017 & 0.017 \\
+    hypertext-conference & 3.08 & 0.122 & 0.019 & 127.58 & 3.62 & 0.57 \\
+    ndc-classes & 0.0075 & 0.0003 & 0.0015 & 0.835 & 0.016 & 0.018 \\
+    ndc-substances & 0.28 & 0.0073 & 0.0024 & 4.78 & 0.12 & 0.038 \\
+    kaggle-whats-cooking & 0.03 & 0.001 & 0.0012 & 1.18 & 0.022 & 0.021 \\
+    malawi-village & 0.085 & 0.0027 & 0.0013 & 2.15 & 0.05 & 0.027 \\
+    science-gallery & 11.37 & 0.38 & 0.075 & 191.68 & 6.42 & 0.92 \\
+    senate-bills & 4.08 & 0.18 & 0.031 & 219.28 & 7.97 & 1.35 \\
+    senate-committees & 0.0015 &0.000037 & 0.00019 & 0.814 & 0.016 & 0.017 \\
+    tags-ask-ubuntu & 379.78 & 15.32 & 2.95 & 97\,163.78 & 2\,759.12 & 706.12 \\
+    tags-math-sx & 213.38 & 10.52 & 1.93 & 37\,542.78 & 1\,398.12 & 302.12 \\
+    tags-stack-overflow & – & 6\,883.12 & 2\,417.12 & – & ** & ** \\
+    threads-ask-ubuntu & 1\,019.78 & 25.62 & 8.52 & – & 7\,441.12 & 3\,272.12 \\
+    threads-math-sx & 61\,626.78 & 1\,219.12 & 428.12 & – & * & * \\
+    threads-stack-overflow & – & 23\,637.12 & 7\,956.12 & – & ** & ** \\
+    \bottomrule
+  \end{tabular}
+  \caption{Performance results for exact enumeration of 3- and 4-node motifs on undirected
+  hypergraphs (\texttt{esu} = True), showing the mean time (in seconds) over 20 independent runs.
+  Columns “HGX 3” and “HGX 4” report the single-threaded times of Hypergraphx for motifs of size 3
+  and 4, while “HGraph 3” and “HGraph 4” show the single-threaded times for HGraph. “HGraph 3 M” and
+  “HGraph 4 M” show the multithreaded times measured with HGraph using all available hardware cores
+  (8). A dash (–) denotes a run that exceeded the 120 h time limit; a single asterisk (*) marks the
+  run exceeded the time limits, plus we had physical RAM exhaustion, which slowed down the
+  computation from the moment it happened; a double asterisk (**) marks forced termination by the OS
+  after exhausting both RAM and swap space.}
+  \label{tab:performance-undirected-3-4}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrrr}
+    \toprule
+    Dataset                & $R_3$   & $R_3^M$  & $R_4$   & $R_4^M$  \\
+    \midrule
+    coauth-DBLP            & 23.72   & 111.59   & 33.85   & 165.81   \\
+    coauth-MAG-Geology     & 24.60   &  86.12   & 38.33   & 162.12   \\
+    coauth-MAG-History     & 24.52   &  91.46   & 34.51   & 154.40   \\
+    congress-bills         & 22.55   & 134.00   & 29.13   & 204.90   \\
+    contact-hs             & 23.09   & 172.00   & 27.46   & 198.63   \\
+    contact-hs-one-class   & 42.38   & 118.67   & 39.86   & 126.67   \\
+    contact-primary-school & 16.88   & 115.18   & 25.93   & 177.64   \\
+    contact-sfhh-conference& 18.22   & 126.56   & 26.93   & 185.85   \\
+    contact-workplace      & 29.13   & 112.12   & 35.70   & 156.98   \\
+    dawn                   & 33.10   & 186.27   & 36.46   & 207.52   \\
+    email-enron            & 31.00   & 103.33   & 36.09   & 132.33   \\
+    email-eu               & 20.34   & 134.93   & 26.85   & 170.76   \\
+    hospital-lyon          & 29.71   & 130.00   & 36.45   & 172.11   \\
+    house-bills            & 22.75   & 154.89   & 29.28   & 202.69   \\
+    house-committees       & 37.50   &   4.17   & 48.24   &  48.24   \\
+    hypertext-conference   & 25.25   & 162.11   & 35.24   & 223.82   \\
+    ndc-classes            & 25.00   &   5.00   & 52.19   &  46.39   \\
+    ndc-substances         & 38.36   & 116.67   & 47.80   & 125.79   \\
+    kaggle-whats-cooking   & 30.00   &  25.00   & 53.64   &  56.19   \\
+    malawi-village         & 31.48   &  65.38   & 43.00   &  79.63   \\
+    science-gallery        & 29.92   & 151.60   & 29.86   & 208.35   \\
+    senate-bills           & 22.67   & 131.61   & 27.51   & 162.43   \\
+    senate-committees      & 40.54   &   7.89   & 50.87   &  47.88   \\
+    tags-ask-ubuntu        & 24.79   & 128.74   & 35.22   & 137.60   \\
+    tags-math-sx           & 20.28   & 110.56   & 26.85   & 124.26   \\
+    tags-stack-overflow    & –       & –        & –       & –        \\
+    threads-ask-ubuntu     & 39.80   & 119.69   & –       & –        \\
+    threads-math-sx        & 50.55   & 143.95   & –       & –        \\
+    threads-stack-overflow & –       & –        & –       & –        \\
+    \bottomrule
+  \end{tabular}
+  \caption{Speed‐up ratios for exact enumeration of 3- and 4-node motifs on undirected hypergraphs
+  (\texttt{esu} = True). Each entry contains the result between $\frac{\Delta t_{HGX}}{\Delta
+  t_{HGraph}}$ with respect to those specific dataset and motif-order. Columns $R_{3}$ and $R_{4}$
+  give the single-thread speed-up factors for motifs of size 3 and 4, respectively, while
+  $R_{3}^{M}$ and $R_{4}^{M}$ report the corresponding ratios when HGraph is run in multithreaded
+  mode. Dashes (–) denote cases where one or both libraries did not complete the computation within
+  the 120 h time limit.}
+  \label{tab:ratios-undirected}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Dataset           & HGX 3 & HGraph 3 & HGraph 3 M & HGX 4 & HGraph 4 & HGraph 4 M \\
+    \midrule
+    bitcoin-2014      &   33.51  & 1.48   & 0.44    &  2\,751.45  & 112.98   &  20.8   \\
+    bitcoin-2015      &   29.43  & 1.30   & 0.38    &  2\,003.32  &  79.01   &  15.03   \\
+    bitcoin-2016      &   34.00  & 1.57   & 0.41    &  6\,828.11  & 290.12   &  49.00   \\
+    
+    metabolic-iaf1260b&  0.01   &0.00036 &0.00086  &   0.22  & 0.0075 & 0.0022  \\
+    metabolic-ijo1366 &  0.011  &0.00040 &0.00087  &   0.244 & 0.0085 & 0.0025  \\
+    
+    citation-dm       &  0.328  & 0.011  &0.0032   &  18.21   & 0.62   & 0.12    \\
+    citation-software &  0.409  & 0.014  &0.0042   &  25.54  & 0.79  & 0.168   \\
+    
+    email-enron       & 0.0374  &0.00139 &0.00085  &   3.99  & 0.122 & 0.0256  \\
+    email-eu          &   0.97  & 0.034  &0.0083   & 549.00     & 15.38  & 2.68    \\
+    
+    qna-math          &    1.81 & 0.079  & 0.019   & 1\,664.90   & 59.01    & 11.60    \\
+    qna-server        &    5.03 & 0.25   & 0.065   & 6\,527.78   &296.81  & 52.81    \\
+    \bottomrule
+  \end{tabular}
+  \caption{Performance results for exact enumeration of 3- and 4-node motifs on directed hypergraphs
+  (\texttt{esu} = False), showing mean runtimes (in seconds) over 20 independent runs. Columns “HGX
+  3” and “HGX 4” report the single-threaded times of Hypergraphx for motifs of size 3 and 4,
+  respectively; “HGraph 3” and “HGraph 4” give the single-threaded times measured with HGraph, and
+  “HGraph 3 M” and “HGraph 4 M” show the multithreaded times recorded by HGraph using all available
+  hardware threads (8).}
+  \label{tab:performance-directed-3-4}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrrr}
+    \toprule
+    Dataset               & $R_3$   & $R_3^M$   & $R_4$    & $R_4^M$   \\
+    \midrule
+    bitcoin-2014          & 22.64   &  76.14    & 24.35    & 132.26    \\
+    bitcoin-2015          & 22.62   &  77.37    & 25.35    & 133.53    \\
+    bitcoin-2016          & 21.66   &  82.93    & 23.54    & 139.35    \\
+    metabolic-iaf1260b    & 27.78   &  11.63    & 29.33    & 100.00    \\
+    metabolic-ijo1366     & 27.50   &  12.64    & 28.71    &  97.60    \\
+    citation-dm           & 29.82   & 102.50    & 29.35    & 151.67    \\
+    citation-software     & 29.21   &  97.38    & 32.08    & 151.79    \\
+    email-enron           & 26.91   &  44.00    & 32.70    & 155.86    \\
+    email-eu              & 28.53   & 116.87    & 35.70    & 204.85    \\
+    qna-math              & 22.91   &  95.26    & 28.20    & 143.45    \\
+    qna-server            & 20.12   &  77.38    & 21.99    & 123.62    \\
+    \bottomrule
+  \end{tabular}
+  \caption{Speed-up ratios for exact enumeration of 3- and 4-node motifs on directed hypergraphs
+  (\texttt{esu} = False). Each entry contains the result between $\frac{\Delta t_{HGX}}{\Delta
+  t_{HGraph}}$ with respect to those specific dataset and motif-order. Columns \(R_3\) and \(R_4\)
+  show single-threaded speed-up factors for motifs of size 3 and 4, respectively; columns \(R_3^M\)
+  and \(R_4^M\) show the corresponding factors when HGraph is run in multithreaded mode.}
+  \label{tab:ratios-directed}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrrr}
+    \toprule
+    Dataset                & HGraph 5 M & HGraph 6 M   \\
+    \midrule
+    coauth-DBLP            & 31\,076.89    &      **        \\
+    coauth-MAG-Geology     &    690.11    &      **        \\
+    coauth-MAG-History     &  2\,724.15    &      **        \\
+    congress-bills         &  4\,796.81    &      **        \\
+    contact-hs             &    705.61     &    (F) 14\,249.42  \\
+    contact-hs-one-class   &  5.43      &   281.01       \\
+    contact-primary-school &  5\,187.48      &       *       \\
+    contact-workplace      &   12.87     &    1\,353.89   \\
+    dawn                   &    **       &      **     \\
+    email-enron            &   10.38     &  1\,086.51     \\
+    email-eu               & 15\,837.76    &      **       \\
+    hospital-lyon          &     45.53      &     4\,586.01    \\
+    house-bills            &    753.18      &     (F) 24\,973.56 \\
+    house-committees       & 0.00047     &    0.00165     \\
+    hypertext-conference   &    234.87    &     38\,636.63 \\
+    NDC-substances         &    3.34     &      277.84  \\
+    ndc-classes            &  0.0027     &    0.0175    \\
+    kaggle-whats-cooking   &    0.17     &      8.22     \\
+    malawi-village         &    1.864    &    118.49     \\
+    senate-bills           &    545.17      &    (F) 22\,142.48 \\
+    senate-committees      & 0.00041     &    0.00162   \\
+    sfhh-conference        &   6.781     &       *     \\
+    tags-ask-ubuntu        &     **       &     **         \\
+    tags-math-sx           &     **       &     **         \\
+    tags-stack-overflow    &     **       &     **         \\
+    threads-ask-ubuntu     &     **       &     **         \\
+    threads-math-sx        &     **      &      **       \\
+    threads-stack-overflow &     **      &      **       \\
+    \bottomrule
+  \end{tabular}
+  \caption{Multithreaded exact enumeration times, in seconds, obtained as the mean of 20 runs, for
+  5-node and 6-node motifs on undirected hypergraphs with \texttt{esu} parameter set to True.
+  Entries marked with (F) skipped the ESU procedure to prevent immediate memory exhaustion; (*)
+  marks the run exceeded the time limits, plus we had physical RAM exhaustion, which slowed down the
+  computation from the moment it happened; (**) marks forced termination by the OS after exhausting
+  both RAM and swap space.}
+  \label{tab:motifs-undirected-5-6}
+\end{table}
+
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrrr}
+    \toprule
+    Dataset               & HGraph 5 M & HGraph 6 M \\
+    \midrule
+    bitcoin-2014          &      **      &      **      \\
+    bitcoin-2015          &      **     &       **     \\
+    bitcoin-2016          &      **      &      **      \\
+    metabolic-iaf1260b    &   0.0515   &       0.75     \\
+    metabolic-ijo1366     &   0.0559   &       0.89    \\
+    citation-dm           &    5.14    &      373.93   \\
+    citation-software     &    13.20    &    1\,923.32    \\
+    email-enron           &   2\,775.86  &       *     \\
+    email-eu              &   2\,005.65   &      *      \\
+    qna-math              &   27\,001.21    &     *      \\
+    qna-server            &    *       &     **    \\
+    \bottomrule
+  \end{tabular}
+  \caption{Multithreaded exact enumeration times, in seconds (mean of 20 runs) for 5-node and 6-node
+  motifs on directed hypergraphs, with \texttt{esu} set to False. Symbol conventions match
+  Table~\ref{tab:motifs-undirected-5-6}.}
+
+  \label{tab:motifs-directed-5-6}
+\end{table}
+
+\clearpage
+
+
+\chapter{Related Work}
+\label{cha:related}
+
+Hypergraphs were first formalized by Berge as a direct generalization of classical graphs
+\cite{berge_first_english,berge_first_frence}. Gallo et al.\ provided the earliest systematic
+extension of fundamental combinatorial graph algorithms—breadth-first search (BFS), depth-first
+search (DFS), and single-source shortest paths—to directed hypergraphs, with concrete applications
+to propositional logic and urban traffic routing \cite{gallo-directed}.
+
+Battiston et al.\ introduced hypergraphs and simplicial complexes to network science, demonstrating
+how these higher-order structures reveal multi-node interactions that standard graphs cannot capture
+\cite{BATTISTON20201}. Motivated by this perspective, the study of network motifs—small,
+over-represented substructures originally defined for graphs by Milo et al.
+\cite{motifs-graphs-1}-has been generalized in multiple directions.
+
+In their seminal work, motifs were shown to act as fundamental circuits whose frequency profiles
+distinguish networks from diverse domains and functional classes
+\cite{motifs-graphs-1,motifs-graphs-2}. Onnela et al.\ extended motif analysis to weighted graphs by
+introducing measures of subgraph “intensity” and “coherence” \cite{motifs-graphs-3}, while
+subsequent research mined motifs in temporal networks by restricting counts to sliding time windows
+\cite{motifs-graphs-4,motifs-graphs-5}. Battiston et al.\ further adapted motif methods to
+multilayer networks, identifying patterns that span multiple layers of interactions
+\cite{motfs-graphs-6}. More recently, Lee et al.\ pioneered motif enumeration in hypergraphs,
+cataloging connected hyperedge patterns of fixed size in real-world datasets \cite{motifs-graphs-7}.
+However, their approach departs from Milo et al.’s original definition. Lotito et al.\ later
+proposed a true “higher-order motif” framework for hypergraphs, deriving combinatorial bounds on
+motif counts and extending exact enumeration algorithms to orders beyond four \cite{Lotito_2022}.
+
+Motif discovery is of great practical interest but computationally demanding—at its core, it reduces
+to subgraph isomorphism, an NP-complete problem. Consequently, research has bifurcated into exact
+counting methods and sampling-based approximations. Exact algorithms guarantee precise motif
+frequencies but often incur prohibitive time and memory costs. Sampling methods trade off some
+accuracy for substantial gains in speed and scalability, at the expense of careful bias control.
+Early exhaustive enumeration by Milo et al.\ was limited to motifs of size three and four
+\cite{motifs-graphs-1}. Wernicke’s ESU algorithm improved on this by using a tree-based enumeration
+scheme to list all induced subgraphs of a given size, and RAND-ESU added an unbiased branch-sampling
+layer for approximate counts \cite{wernicke2006}. For a comprehensive survey of these and related
+techniques, see \cite{survey-motifs}. In the hypergraph setting, Lotito et
+al.\cite{lotito-2023-exact} proposed exact algorithms, which in part adapted ESU, to exactly count
+higher-order motifs of order three and four, and they also introduced sampling algorithms for
+arbitrary order. Our own work (Section \ref{cha:appendix_algorithmic_details}) further generalizes
+their exact method to motifs of orders five and six.
+
+On the software side, Wernicke et al.\ released FANMOD, a performant C++ toolkit for graph motif
+analysis \cite{wernickle-fanmod-motifs}. For hypergraphs, the leading open-source library is
+Hypergraphx—an open-source Python library supporting static and temporal hypergraphs, simplicial
+complexes, dynamic simulations, statistical measures, and both exact and approximate motif-frequency
+counting \cite{lotito2023hypergraphx}. Despite its breadth, Hypergraphx lacks zero-overhead,
+traversals with full hyperpath reconstruction and omits several combinatorial algorithms (e.g.,
+directed hypergraph SCC, Dijkstra). In Rust, hypergraph support remains scarce: the sole crate
+\texttt{hypergraph} provides core data structures for directed hypergraphs but no serialization, no
+motif routines, and no advanced algorithms. HGraph fills these gaps with a generic, high-performance
+Rust library that unifies hyperpath-aware traversals, shortest-path and connectivity algorithms,
+serialization to multiple formats, and exact motif counting up to order six.
+
+\clearpage
+
+
+
+
+
+\chapter{Conclusion and Future Work}
+\label{cha:conclusion}
+\noindent
+In this work, we have introduced HGraph, an open-source, general-purpose Rust library for working
+with hypergraphs. It provides computational support for combinatorial algorithms and higher-order
+motif discovery, along with a user-friendly environment to make these tools accessible to
+researchers and other interested users across scientific domains. We have also extended the exact
+computation of higher-order motif frequencies to orders 5 and 6, and, regarding motifs of order 3
+and 4, compared our results with Hypergraphx, highlighting the performance gains achieved.
+
+In the future, we aim to improve performance in both time and memory usage. As shown in Section
+\ref{cha:evaluation}, some datasets remain infeasible even for motifs of order 4, and the number of
+intractable cases grows when moving to orders 5 and 6. Reducing the memory footprint of our
+motif-discovery functions is crucial if we want to compute exact the frequencies on very large
+datasets—especially those with hundreds of thousands of nodes and a high edge-to-node ratio, where
+the hypergraph is highly interconnected. Indeed, as discussed in Sections
+\ref{sub:evaluation-motifs-3-4} and \ref{sub:evaluation-motifs-5-6}, all experiments without a time
+limit ran out of RAM, and in some cases also exhausted swap space. Once RAM was full, the system
+paged heavily into swap, causing costly disk I/O on each page fault. Threads stalled waiting for
+data, cache locality broke down, and synchronization overhead increased. Although the parallelism
+remained intact, the memory-access bottleneck turned the computation into a near-serial procession
+of page faults, collapsing overall throughput. While adding more RAM (e.g., beyond 96 GiB) could
+help, that is already a large amount compared to the typical 16–32 GiB on consumer PCs. Instead, we
+propose adopting more succinct data structures, such as bitsets, for representing higher-order
+motifs and the intermediate graphs to cut down memory use.
+
+Regarding further developments in higher-order network analysis, we plan to include in HGraph
+dynamic simulations of ecological systems and evolutionary games, as well as the other two phases of
+motif analysis: (i) counting motifs in randomized versions of the observed network, and (ii)
+assessing motif over- and under-representation. We will also implement Monte Carlo simulation
+routines and statistical methods. Finally, we intend to extend our library’s scope beyond undirected
+and directed hypergraphs to include temporal hypergraphs and simplicial complexes, along with
+utilities for their manipulation.
+
+
+% === Bibliography ===
+\cleardoublepage
+\printbibliography
+
+\appendix
+\chapter{Algorithm generalization}
+\label{cha:appendix-algo-generalization}
+Here we discuss how to further generalize the idea of Lotito et al \cite{lotito-2023-exact} to count
+the exact frequency of higher-order motifs of any order, and why we did not implement this version.
+
+The reader may have noticed that the algorithm to count the exact frequency of higher-order motifs
+of order 6 only has one more step than the one for 5-node motifs, and that each sub-hypergraph needs
+to be induced by a node-set of cardinality 6 instead of 5. Since these are the only major
+differences between the two algorithms, it is natural to extend the logic even further, taking into
+account every order $k > 2$. For a general order $k$, we will have $k-1$ steps: the first one will
+discover all motifs whose largest hyperedge has size $k$, the second will discover all motifs whose
+largest hyperedges have size $k-1$ and so on, until the last step which exploits all motifs
+involving only pairwise interactions, where each hyperedge has size $2$. A formal description of the
+algorithm is reported in Algorithms \ref{alg:motifs‐k} and \ref{alg:compute‑k}; the latter describes
+the pseudocode of the recursive procedure.
+
+The time complexity of the algorithm clearly depends on the order of interest $k$. With $k = 5,6$ we
+find the same complexities of the algorithms proposed in Section
+\ref{cha:appendix_algorithmic_details}. For the sake of completeness we analyze it in detail. The
+first step is linear in the number of hyperedges of size $k$. Considering the steps in between, at
+each iteration we start with a node-set of size $i$, thus it needs $k-i$ nodes to be added, in order
+to generate a valid candidate sub-hypergraph. The function \Call{COMPUTE}{\empty} simply tries all
+possible combinations of nodes, considering the adjacent hyperedges of the current node-set. With
+the same reasoning we applied in the penultimate steps of Algorithms \ref{alg:order5} and
+\ref{alg:order6}, we derive that each iteration runs in $O(E^{k-i+1})$ time. The final step, again,
+inherits the complexity of the ESU algorithm, this time depending on $k$.
+
+The reason we avoided this fully generic routine and instead unrolled it into explicit nested loops
+with control flow checks was to eliminate function‐calls overhead and gain a speed advantage. More
+importantly, the general method simply doesn’t scale: on realistic datasets, exact motif counts
+become infeasible past \(k=5\) and show no benefit at \(k=6\). We originally did implement this
+generic version, and tested it on very small graphs (senate- and house-committees,
+kaggle-whats-cooking, ndc-classes) and even reached order \(k=10\), but those networks are far too
+small to draw any useful conclusions. In fact, on such tiny datasets you could push \(k\) to even
+higher values, e.g., 20 and still get a measure within the time limit of 120 h; yet that adds no
+practical value, also because higher‐order motifs are only meaningful for small \(k\) (typically
+\(k<10\)). For these reasons, we removed the general \(k>2\) implementation from HGraph and kept
+only the hand‐tuned versions for the orders we actually use.
+
+
+
+
+
+\begin{algorithm}[ht]
+\caption{Counting higher‐order motifs of order $k$}
+\label{alg:motifs‐k}
+\begin{algorithmic}[1]
+\Statex \textbf{Input:} hypergraph $\mathcal{H}=(V,E)$, integer $k>2$.
+\Statex \textbf{Output:} distribution of the frequency of the motifs of order $k$.
+\State Let $\mathcal{M}$ be the motifs frequency hash map
+\State Let $Vis$ be the node-set hash set
+\ForAll{$e\in E$ with $|e|=k$}
+  \State \Call{UPDATE}{$\mathcal{M},Vis,e$}
+\EndFor
+\State $\mathcal{H} \leftarrow$ Discard all hyperedges of order $k$ from $\mathcal{H}$
+\For{$i = k-1$ \textbf{downto} $3$}
+  \ForAll{$e\in E$ with $|e|=i$}
+    \State \Call{COMPUTE}{$\{e\}, i, k, \mathcal{H}, \mathcal{M}, Vis$}
+  \EndFor
+  \State $\mathcal{H} \leftarrow$ Discard all hyperedges of order $i$ from $\mathcal{H}$
+\EndFor
+\State $\mathcal{S} \leftarrow \mathrm{ESU}(\mathcal{H},k)$
+\ForEach{$subgraph = (V',E')\in \mathcal{S}$}
+    \If{$V'\notin\mathit{Vis}$}
+        \State Let $\mathcal{C}_m$ be the isomorphism class of $subgraph$
+        \State $\mathcal{M}[\mathcal{C}_m]\;\mathrel{+}=1$
+        \State add $V'$ to $Vis$
+    \EndIf
+  \EndFor
+\State \textbf{return} $\mathcal{M}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[ht]
+\caption{Recursive subroutine for order‑$k$ motif enumeration}
+\label{alg:compute‑k}
+\begin{algorithmic}[1]
+\Statex \textbf{Input:} set of hyperedges $S$, current node-set count $i$, target order $k$,
+hypergraph $\mathcal{H}=(V,E)$, frequency map $\mathcal{M}$, node-set hash set $Vis$
+\Statex \textbf{Output:} explores all possible unions of edges in $S$ up to size $k$, updating
+$\mathcal{M}$ and $Vis$ when a new size‑$k$ motif is found. $\mathcal{M}$ and $Vis$ are modified in
+place.
+\Procedure{COMPUTE}{$S,i,k,\mathcal{H},\mathcal{M},Vis$}
+  \State $T \leftarrow \bigcup S$
+  \State $A \leftarrow \{\,e' \in E \setminus S : e' \cap T \neq \emptyset\}$
+  \ForAll{$e' \in A$}
+    \State $U \leftarrow T \cup e'$
+    \If{$|T| < |U| < k$}
+       \State \Call{COMPUTE}{$S \cup \{e'\},\,|U|,\,k,\,\mathcal{H},\,\mathcal{M},\,Vis$}
+    \ElsIf{$|U| = k$ \textbf{and} $U \notin Vis$}
+       \State \Call{UPDATE}{$\mathcal{M}, Vis, U$}
+    \EndIf
+  \EndFor
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+
+
+
+\chapter{Dataset descriptions}
+\label{cha:appendix_dataset_details}
+This section contains a detailed description for each one of the 29 and 11 datasets used to perform
+our experiments regarding higher-order motifs on undirected (Section
+\ref{sec:undirected-hypergraphs-datasets}) and directed (Section
+\ref{sec:directed-hypergraphs-datasets}) hypergraphs, respectively.
+
+\noindent
+
+\section{Undirected hypergraphs}
+\label{sec:undirected-hypergraphs-datasets}
+The datasets come from a variety of domains: sociology (proximity contacts, votes), technology (tags
+and threads in forums, emails), biology (drugs), and co-authorship. Many of the datasets were
+collected by the SocioPatterns collaboration: \url{http://www.sociopatterns.org/}. In Table
+\ref{tab:undirected-hypergraph-details} we provide summary statistics of the datasets; a description
+of each one follows:
+\begin{itemize}
+    \item \textbf{Co-authorship data.} We used three co-authorship datasets: DBLP, MAG-Geology, and
+    MAG-History \cite{austin-simplicial-closure}. In each, nodes are authors. In DBLP, a hyperedge
+    represents a publication recorded in that computer science bibliography. For the MAG datasets,
+    each hyperedge (up to 25 nodes) is a publication in the Microsoft Academic Graph
+    \cite{sinha-microsoft} tagged “Geology” or “History,” respectively.
+
+    \item \textbf{congress-bills.} Nodes are members of the U.S. Congress; hyperedges comprise the
+    sponsor and co-sponsors of legislative bills in both the House of Representatives and the Senate
+    \cite{austin-simplicial-closure, fowler-congress-data1, fowler-congress-data2}.
+
+    \item \textbf{Contact data.} We used five contact datasets: high-school, high-school-one-class,
+    primary-school, sfhh-conference, and workplace. In all of them, contacts are aggregated into
+    20-second windows. high-school \cite{mastrandrea_2015-high-school} was collected among students
+    in Marseille, France, in December 2013; hyperedges are formed by every maximal clique of
+    contacts in each interval. high-school-one-class is the same dataset restricted to one class.
+    primary-school \cite{primary-school-gemmetto, primary-school-juliette} captures contacts among
+    children and teachers in a primary school; hyperedges follow the same maximal-clique rule.
+    sfhh-conference \cite{cattuto-dynamics-person, stehle-simulation-seir, genois-location-proxy}
+    records interactions among 405 participants at the 2009 SFHH conference in Nice, France (June
+    4–5, 2009). workplace \cite{genois-face-to-cafe-office} captures proximity contacts among
+    employees in a French office building from June 24 to July 3, 2013, using wearable sensors.
+
+    \item \textbf{dawn.} The Drug Abuse Warning Network (DAWN) is a U.S. health surveillance system
+    recording drugs contributing to emergency department visits. Nodes are patients, and hyperedges
+    encode all drugs used during a visit, including illicit substances, prescription and
+    over-the-counter medications, and supplements \cite{austin-simplicial-closure}.
+
+    \item \textbf{Email data.} We used two email datasets: enron and eu. In email-enron, nodes are
+    Enron email addresses and each hyperedge comprises the sender and all recipients (core employees
+    only) \cite{austin-simplicial-closure}. This dataset is available at
+    \texttt{https://www.cs.cmu.edu/\textasciitilde enron/}. email-eu
+    \cite{austin-simplicial-closure, yin-local-graph-clusterin, leskovec-graph-evolution} covers 18
+    months (October 2003–May 2005) of anonymized email exchanges among members of a European
+    research institution; hyperedges group a sender with all recipients sharing the same timestamp.
+
+    \item \textbf{hospital-lyon.} This temporal network records contacts between 29 patients and 46
+    healthcare workers in a Lyon hospital ward from December 6, 2010 at 13:00 to December 10, 2010
+    at 14:00 \cite{vanhems-infection-transmission}. Hyperedges are the maximal cliques of contacts
+    at each 20-second timestamp.
+
+    \item \textbf{Congressional data.} We used four congressional datasets: Senate and House
+    committees \cite{philip-generative-clustering}, hosted at
+    \url{https://web.mit.edu/17.251/www/data_page.html}, and Senate and House bills
+    \cite{philip-generative-clustering, fowler-congress-data1, fowler-congress-data2}. In the
+    committees datasets, nodes are members of the U.S. Senate or House and hyperedges represent
+    committee memberships. In the bills datasets, nodes are U.S. congresspeople and hyperedges
+    comprise the sponsor plus co-sponsors of each bill.
+
+    \item \textbf{hypertext-conference.} This dataset captures dynamic face-to-face interactions
+    among ~110 attendees at ACM Hypertext 2009 in Turin, Italy \cite{isella-crowd-networks}.
+    Wearable badges logged contacts over ~2.5 days (June 29–July 1), aggregated into 20-second
+    windows. Hyperedges are maximal cliques of simultaneous contacts in each window.
+
+    \item \textbf{kaggle-whats-cooking.} Nodes are food ingredients; hyperedges are recipes
+    combining those ingredients, with cuisine categories such as “Southern-US,” “Italian,” or
+    “Spanish” \cite{amburg-clustering-categorical}.
+
+    \item \textbf{malawi-village.} This dataset comprises observational contact records for 86
+    individuals living in a rural village in Malawi \cite{ozella-malawi}.
+
+    \item \textbf{NDC data.} We used two U.S. FDA National Drug Code datasets: classes and
+    substances \cite{austin-simplicial-closure}. In NDC-classes, nodes are pharmaceutical
+    classification labels and hyperedges group all labels assigned to one NDC code. In
+    NDC-substances, nodes are drug substances and hyperedges list up to 25 substances per code.
+    Hyperedges in both are timestamped by the code’s first-marketed date.
+
+    \item \textbf{science-gallery.} This dataset captures daily proximity interactions at an
+    exhibition in Dublin, Ireland \cite{isella-crowd-networks}. Wearable sensors aggregated contacts
+    into 20-second intervals; each entry “t i j” indicates a contact between anonymous IDs i and j
+    during [t–20 s, t]. Hyperedges are maximal cliques per interval.
+
+    \item \textbf{Tags data.} We used three tag datasets: ask-ubuntu, math-sx, and stack-overflow
+    \cite{austin-simplicial-closure}. Nodes are tags; hyperedges are the sets of tags applied to
+    questions on each site.
+
+    \item \textbf{Threads data.} We used three thread datasets: ask-ubuntu, math-sx, and
+    stack-overflow \cite{austin-simplicial-closure}. Nodes are users participating in a thread of up
+    to 24 hours; hyperedges group all participants. For stack-overflow, hyperedges are restricted to
+    at most 25 nodes.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Dataset & $N$ & $E_2$ & $E_3$ & $E_4$ & $E_5$ & $E_6$ \\
+    \midrule
+    coauth-DBLP & 1\,930\,378 & 693\,363 & 667\,291 & 419\,434 & 205\,970 & 93\,153 \\
+    coauth-MAG-Geology & 1\,261\,129 & 275\,736 & 227\,950 & 159\,509 & 99\,140 & 58\,995 \\
+    coauth-MAG-History & 1\,034\,876 & 160\,885 & 47\,423 & 19\,120 & 8\,775 & 5\,035 \\
+    
+    congress-bills & 1\,718 & 13\,871 & 10\,156 & 7\,764 & 5\,780 & 4\,829 \\
+    
+    contact-hs & 327 & 5\,498 & 2\,091 & 222 & 7 & 0 \\
+    contact-hs-one-class & 40 & 570 & 345 & 38 & 2 & 0 \\
+    contact-primary-school & 242 & 7\,748 & 4\,600 & 347 & 9 & 0 \\
+    contact-sfhh-conference & 403 & 8\,268 & 1\,861 & 258 & 63 & 41 \\
+    contact-workplace & 92 & 742 & 44 & 2 & 0 & 0 \\
+    
+    dawn & 2\,558 & 30\,991 & 41\,226 & 29\,829 & 15\,690 & 8\,247 \\
+
+    email-enron & 148 & 809 & 317 & 138 & 63 & 43 \\
+    email-eu & 1\,005 & 12\,753 & 4\,938 & 2\,294 & 1\,359 & 888 \\
+    
+    hospital-lyon & 75 & 1\,107 & 657 & 58 & 2 & 0 \\
+    
+    house-bills & 1\,494 & 7\,656 & 4\,369 & 3\,350 & 2\,607 & 2\,191 \\
+    house-committees & 1290 & 1 & 2 & 11 & 25 & 5 \\
+    
+    hypertext-conference & 113 & 2\,103 & 302 & 18 & 7 & 4 \\
+    
+    kaggle-whats-cooking & 6\,714 & 177 & 527 & 1\,095 & 1\,858 & 2\,597 \\
+    
+    malawi-village & 86 & 342 & 86 & 4 & 0 & 0 \\
+    
+    ndc-classes & 1\,161 & 297 & 121 & 125 & 94 & 75 \\
+    ndc-substances & 5\,556 & 1\,130 & 745 & 535 & 500 & 318 \\
+    
+    science-gallery & 10\,972 & 38\,410 & 12\,687 & 1\,459 & 150 & 0 \\
+    
+    senate-bills & 294 & 3\,280 & 3\,013 & 2\,394 & 1\,685 & 1\,422 \\
+    senate-committees & 282 & 0 & 0 & 9 & 22 & 10 \\
+    
+    tags-ask-ubuntu & 3\,029 & 28\,138 & 52\,282 & 39\,158 & 25\,475 & 0 \\
+    tags-math-sx & 1\,629 & 25\,253 & 63\,870 & 50\,892 & 29\,244 & 0 \\
+    tags-stack-overflow & 49\,998 & 399\,051 & 1\,537\,702 & 1\,947\,542 & 1\,632\,759 & 0 \\
+    
+    threads-ask-ubuntu & 125\,602 & 88\,301 & 21\,621 & 4\,560 & 1\,117 & 279 \\
+    threads-math-sx & 176\,445 & 319\,601 & 142\,065 & 49\,198 & 16\,402 & 5\,255 \\
+    threads-stack-overflow & 2\,675\,969 & 5\,210\,916 & 2\,102\,208 & 787\,701 & 299\,172 &
+    114\,309 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Summary of the real‐world networked datasets used in our experiments on higher‐order
+  motifs in undirected hypergraphs. Each higher‐order network is described by its number of nodes
+  and its number of hyperedges of size 2, 3, 4, 5 and 6.}
+  \label{tab:undirected-hypergraph-details}
+\end{table}
+
+
+\clearpage
+
+\section{Directed hypergraphs}
+\label{sec:directed-hypergraphs-datasets}
+
+All datasets are originally collected in \cite{kim2023reciprocity}. Table \ref{tab:datasets-dicted}
+shows a summary of the datasets; here we provide a description of each one, stating what
+interactions represent:
+\begin{itemize}
+  \item \textbf{Question answering data.} We leveraged two QNA datasets: qna-math and qna-server,
+  extracted from Stack Exchange logs. A hyperedge \(e_i=(S_i,T_i)\) denotes a question (the sole
+  member of \(T_i\)) posed by a user and the set \(S_i\) of users who provided answers. In every
+  hyperedge \(\lvert T_i\rvert = 1\).
+
+  \item \textbf{Email data.} We incorporated two email datasets: email-enron \cite{chodrow2020} and
+  email-eu \cite{leskovec2014snap}. Here \(e_i=(S_i,T_i)\) represents a message where the singleton
+  sender set \(S_i\) dispatches mail to the recipient set \(T_i\) (including CC’d addresses). Thus
+  \(\lvert S_i\rvert = 1\) for all \(i\).
+
+  \item \textbf{Bitcoin transactions data.} We considered three Bitcoin transaction snapshots:
+  bitcoin-2014, bitcoin-2015, and bitcoin-2016 \cite{wu-transactions}, each comprising the first 1
+  500 000 transactions of November 2014, June 2015, and January 2016, respectively. A hyperedge
+  \(e_i=(S_i,T_i)\) corresponds to a transfer from the input addresses in \(S_i\) to the output
+  addresses in \(T_i\).
+
+  \item \textbf{Metabolic data.} We analyzed two genome-scale metabolic networks: iAF1260b and
+  iJO1366 \cite{yadati-nhp}. Nodes represent genes, and hyperedges signify biochemical reactions:
+  \(e_i=(S_i,T_i)\) indicates that the reactant genes in \(S_i\) give rise to the product genes in
+  \(T_i\).
+
+  \item \textbf{Citation data.} We employed two citation networks: citation-dm (data mining) and
+  citation-software \cite{sinha-microsoft, yadati-graph-neural-net}, where \(e_i=(S_i,T_i)\) models
+  citations from papers authored by \(S_i\) to those authored by \(T_i\). Papers with more than ten
+  authors were excluded from both datasets.
+\end{itemize}
+
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Dataset & $N$ & $E_2$ & $E_3$ & $E_4$ & $E_5$ & $E_6$ \\
+    \midrule
+    bitcoin-2014 & 1\,697\,625 & 368\,544 & 390\,109 & 212\,325 & 109\,789 & 35\,430 \\
+    bitcoin-2015 & 1\,961\,886 & 363\,796 & 345\,574 & 305\,799 & 129\,521 & 39\,401 \\
+    bitcoin-2016 & 2\,009\,978 & 456\,918 & 393\,508 & 224\,864 & 125\,289 & 36\,262 \\
+    citation-dm & 27\,164    &   887    & 3\,986   & 9\,047   & 12\,911  & 13\,106  \\
+    citation-software & 16\,555 & 1\,463 & 5\,108   & 9\,109   & 10\,340  & 8\,878   \\
+    email-enron       &   110     &   716    &   375    &   165    &    79    &    40    \\
+    email-eu          &   986     & 20\,094  & 7\,291   & 2\,987   & 1\,662   & 1\,063   \\
+    metabolic-iaf1260b & 1\,668   &   407    &   123    &   638    &   529    &   180    \\
+    metabolic-ijo1366  & 1\,805   &   431    &   129    &   686    &   581    &   196    \\
+    qna-math          & 34\,812   & 50\,572  & 21\,225  & 7\,365   & 2\,823   & 1\,343   \\
+    qna-server        &172\,330   &150\,818  &66\,652   &25\,141   &10\,166   &4\,495    \\
+    \bottomrule
+  \end{tabular}
+  \caption{Summary of the real-world networked datasets used in our experiments on higher-order
+  motifs in directed hypergraphs. Each higher‐order network is described by its number of nodes and
+  its number of hyperedges of size 2, 3, 4, 5 and 6.}
+  \label{tab:datasets-dicted}
+\end{table}
+
+
+\end{document}
+
+

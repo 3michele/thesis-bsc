@@ -1,0 +1,5 @@
+# latexmk configuration: build a PDF with pdfLaTeX.
+# -shell-escape is required by the minted package (syntax-highlighted Rust listings).
+$pdf_mode = 1;
+$pdflatex = "pdflatex -shell-escape -interaction=nonstopmode -file-line-error %O %S";
+@default_files = ('main.tex');

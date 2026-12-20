@@ -1,0 +1,606 @@
+
+\documentclass[aspectratio=169,professionalfonts]{beamer}
+
+% ----------- THEMES (pick one) ----------------------------------------
+% Built-in, stable themes that don't require extra packages
+\usetheme{Madrid}            % clean header + sidebar-less
+
+% \usetheme{CambridgeUS}
+% \usetheme{Boadilla}
+% \usetheme{Berlin}
+% \usecolortheme{seahorse}    % optional color theme
+% \usefonttheme{professionalfonts}
+
+% ----------- PACKAGES --------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{siunitx}          % scientific units and numbers
+\usepackage{tikz}             % vector graphics
+\usepackage{hyperref}         % clickable links
+\usepackage{listings}         % code listings
+\usepackage{xspace}
+
+% ----------- METADATA --------------------------------------------------
+\title{HGraph: A Rust Library for Hypergraphs}
+\author{\textbf{Michele Mattioli}}
+\institute{%
+  Supervisor: Prof. Marco Patrignani \\
+  Co-supervisors: Prof. Alberto Montresor, Francesco Lotito, Ph.D. \\
+  \vspace{1em}
+  \includegraphics[width=0.25\textwidth]{marchio-unitn.pdf}
+}
+\date{September 2025}
+
+
+% ----------- COLORS & BRANDING (edit as needed) ------------------------
+\definecolor{brand}{RGB}{18,10,143}       % ultramarine (deep violet-blue)
+\definecolor{brandLight}{RGB}{225,225,250} % very pale lavender-blue
+
+\setbeamercolor{structure}{fg=brand}
+\setbeamercolor{title}{fg=white,bg=brand}
+\setbeamercolor{frametitle}{fg=white,bg=brand}
+\setbeamercolor{block title}{fg=white,bg=brand}
+\setbeamercolor{block body}{bg=brandLight}
+\setbeamercolor{itemize item}{fg=brand}
+\setbeamercolor{itemize subitem}{fg=brand}
+\setbeamercolor{exampleblock title}{fg=white,bg=brand}
+\setbeamercolor{exampleblock body}{bg=brandLight}
+\setbeamercolor{alertblock title}{fg=white,bg=brand}
+\setbeamercolor{alertblock body}{bg=brandLight}
+
+% Optional: subtle progress indicator (footline with frame numbers)
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{navigation symbols}{}
+
+% ----------- LISTINGS CONFIG ------------------------------------------
+\lstdefinestyle{code}{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  frame=single,
+  numbersep=6pt,
+  numbers=left,
+  tabsize=2
+}
+
+% ----------- MACROS ----------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+\newcommand{\eg}{e.g.,\xspace}
+\newcommand{\ie}{i.e.,\xspace}
+
+% \AtBeginSection[]{
+%   \begin{frame}
+%     \frametitle{Outline}
+%     \tableofcontents[currentsection]
+%   \end{frame}
+% }
+
+
+\newcommand{\backupbegin}{
+  \newcounter{framenumberappendix}
+  \setcounter{framenumberappendix}{\value{framenumber}}
+}
+\newcommand{\backupend}{
+  \addtocounter{framenumberappendix}{-\value{framenumber}}
+  \addtocounter{framenumber}{\value{framenumberappendix}}
+}
+
+\usepackage{subcaption}
+
+% ----------- DOCUMENT --------------------------------------------------
+\begin{document}
+
+% ---- TITLE SLIDE ------------------------------------------------------
+{\setbeamertemplate{footline}{}% hide footline on title
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}}
+
+% ---- TABLE OF CONTENTS ------------------------------------------------
+\begin{frame}{Overview}
+  \tableofcontents
+\end{frame}
+
+\section{Context}
+
+\begin{frame}{Hypergraphs}
+    \begin{definition}[Hypergraph]
+    A hypergraph is a pair $\mathcal{H}=(V,E)$ where $V=\{v_1, v_2, \dots, v_n\}$ is the set of
+    \textit{vertices} (or \textit{nodes}) and $E = \{e_1, e_2, \dots, e_m\}$, with $e_i \subseteq V$
+    for $i=1, \dots, m$, is the set of \textit{hyperedges}.
+\end{definition}
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.35\textwidth}
+    \includegraphics[width=\linewidth,keepaspectratio]{undirected-hypergraph.jpg}
+    \label{fig:undir}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.39\textwidth}
+    \includegraphics[width=\linewidth,keepaspectratio]{hypergraph-directed.png}
+    \label{fig:dir}
+  \end{subfigure}
+\end{figure}
+    Hypergraphs: allow edges (\emph{hyperedges}) to connect \textbf{any} number of nodes. 
+\end{frame}
+
+% \begin{frame}{Formal definitions}
+
+
+% \begin{definition}[Size of a hypergraph]
+%  Given a hypergraph $\mathcal{H}=(V,E)$ we define the \textit{size} of $\mathcal{H}$ as the sum of
+% the cardinalities of its hyperedges:
+% \[
+%     size(\mathcal{H}) := \sum_{e_i \in E}|e_i|.
+% \]
+% \end{definition}
+
+% \begin{definition}[Directed hypergraph]
+%  A \textit{directed hypergraph} $\mathcal{H}=(V,E)$ is a hypergraph with \textit{directed
+% hyperedges}, meaning each hyperedge $e \in E$ is an orderer pair $(X,Y)$ of non-empty subsets of
+% $V$; $X$ and $Y$ are said to be the \textit{tail} and the \textit{head} of \textit{e},
+% respectively.
+% \end{definition}
+
+% \end{frame}
+
+% \begin{frame}{Paths and connection}
+%     \begin{definition}[Path on a undirected hypergraph]
+%  Let $\mathcal{H}=(V,E)$ be a undirected hypergraph. A \emph{path} (or \emph{hyperpath}) $P_{st}$
+% of length $q$ in $\mathcal{H}$ is a sequence of nodes and hyperedges $P_{st} = (v_0, e_{i_0}, v_1,
+% e_{i_1},\dots,e_{i_{q-1}}, v_q)$, where:
+%     \[
+%  s := v_0, \; t:=v_q \quad and \quad s \in e_{i_0}, \; t \in e_{i_q} \quad and \quad v_j \in
+% e_{i_{j-1}} \cap e_{i_{j}} \; \forall i=1,\dots,q{-}1
+%     \]
+% \end{definition}
+
+% \begin{definition}[Path on a directed hypergraph]
+%  Let $\mathcal{H}=(V,E)$ be a directed hypergraph. A \emph{path} (or \emph{hyperpath}) $P_{st}$ of
+% length $q$ in $\mathcal{H}$ is a sequence of nodes and hyperedges $P_{st} = (v_0, e_{i_0}, v_1,
+% e_{i_1},\dots,e_{i_{q-1}}, v_q)$ where:
+%     \[
+%  s := v_0, \; t:=v_q \quad and \quad s \in T(e_{i_0}), \; t \in H(e_{i_q}) \quad and \quad v_j \in
+% H(e_{i_{j-1}}) \cap T(e_{i_{j}}) \; \forall i=1,\dots,q{-}1
+%     \]
+% \end{definition}
+% \end{frame}
+
+% \begin{frame}{Shortest path}
+%     \begin{definition}[Additive cost function]
+%         Let $\mathcal{H} = (V,E)$ be a (directed or undirected) hypergraph and let 
+%         $w : E \to \mathbb{R}$ be a function assigning a real value to each hyperedge. 
+%         For a path $P_{st} = (s, e_0, \ldots, e_k, t)$ of length $k$ in $\mathcal{H}$, 
+%         the \emph{additive cost} of $P_{st}$ is defined as
+%         \[
+%         c(P_{st}) := w(e_0) + w(e_1) + \cdots + w(e_k).
+%         \]
+%     \end{definition}
+    
+%     \begin{definition}[Shortest path]
+%         Let $\mathcal{H} = (V,E)$ be a (directed or undirected) hypergraph equipped with 
+%         an additive cost function $w : E \to \mathbb{R}$. 
+%         For nodes $s,t \in V$, a \emph{shortest path} from $s$ to $t$ is a path 
+%         \[
+%         P^*_{st} = (s, e_0, v_1, e_1, \ldots, e_{q-1}, v_q, e_q, t)
+%         \]
+%         such that
+%         \[
+%  P^*_{st} \;\in\; \arg\min \{\, c(P_{st}') \;\mid\; P_{st}' \text{ is a path from } s \text{ to }
+% t \,\}.
+%         \]
+%     \end{definition}
+% \end{frame}
+    
+
+\begin{frame}{Higher-order motifs}
+    \begin{definition}[Higher-order motifs]
+    Higher-order motifs are patterns of connected sub-hypergraphs that occur in an observed
+    hypergraph $\mathcal{H}$ at a frequency that is significantly higher with respect to a null
+    model. We refer to the number of nodes involved in the pattern as the \textit{order} of a
+    higher-order motif.
+    \end{definition}
+
+    \begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth, keepaspectratio]{motifs-3-and-4.JPG}
+\end{figure}
+
+    \textcolor{red}{Challenge}: motif counting is \textcolor{red}{NP-complete} (subgraph
+    isomorphism).
+\end{frame}
+
+% \begin{frame}{Formal definitions}
+%     \begin{definition}[Vertex‐induced sub‐hypergraph]
+%  The sub‐hypergraph $\mathcal{H}[V']$ induced by the subset $V'\subseteq V$ is the pair $(V',E')$,
+% where $E' \;=\; \{\,e\in E : e\subseteq V'\}$.
+%     \end{definition}
+    
+%     \begin{definition}[Hypergraph isomorphism]
+%  Two hypergraphs $\mathcal{H}=(V,E)$ and $\mathcal{H}'=(V',E')$ are \emph{isomorphic} if they are
+% identical modulo relabeling of the vertices. More formally, if there exists a bijection $ f\colon
+% V \;\to\; V' $ such that $ e=\{u_1,\dots,u_n\}\in E $ if and only if $
+% e'=\{f(u_1),\dots,f(u_n)\}\in E'. $
+%     \end{definition}
+    
+%     \begin{definition}[Occurrence]
+%  Given a hypergraph $\mathcal{H}=(V,E)$ and a smaller query hypergraph $Q=(V',E')$, the
+% \emph{occurrences} of $Q$ in $\mathcal{H}$ are all the sub‐hypergraphs of $\mathcal{H}$ isomorphic
+% to $Q$. We often refer to the number of occurrences of $Q$ in $\mathcal{H}$ as the
+% \emph{frequency} of $Q$ in $\mathcal{H}$.
+%     \end{definition}
+% \end{frame}
+
+
+
+% \begin{frame}{Motif discovery}
+%  All in all, motif discovery consists in finding and counting the occurrences of all the possible
+% patterns of sub‐hypergraphs given a certain number of nodes.
+% \end{frame}
+
+\section{Problem Statement}
+\begin{frame}{Problem Statement}
+
+Current \textbf{state of the art} software to analyze higher-networked data: \textbf{Hypergraphx}
+(\textbf{HGX}), developed by \textbf{Lotito et al.} \\[1ex]
+
+
+\textbf{\textcolor{red}{Issues}} with \textbf{\textcolor{red}{HGX}}: 
+\begin{itemize}
+    \item \textbf{\textcolor{red}{Performance}}: motifs of order 3 and 4 only, and just for small
+    datasets.
+    \item \textbf{\textcolor{red}{Python}} as the standard language: no proper software exists in a
+    compiled language.
+    \item \textbf{\textcolor{red}{Combinatorial algorithms}}: they are not optimized and only visits
+    are supported.
+\end{itemize}
+
+    
+\end{frame}
+
+
+
+\section{Solution and Contributions}
+\begin{frame}{Solution and Contributions}
+    \begin{enumerate}
+    \item<1-> The implementation of a \textbf{safe}, \textbf{optimized}, \textbf{open source} Rust
+    library which allows to create and manipulate hypergraphs.
+    \begin{itemize}
+        \item Generic hypergraphs: \texttt{Hypergraph<T,W,N,E>}. \textbf{Zero-cost} abstractions.
+        \item Parsing and serializing: JSON, TXT, MessagePack, TOML. 
+        \item Documentation, Testing and Tutorials. 
+        \item \textbf{User-friendly} CLI. 
+    \end{itemize}
+    
+    \item<2-> \textbf{Combinatorial} algorithms (visit, shortest path, etc.), \textbf{enhanced}.
+    \item<3-> \textbf{Higher-order motif} algorithms, both in \textbf{mono-} and
+    \textbf{multi-thread}.
+    \item<4-> The \textbf{extension} of the \textbf{exact computation} to motifs with \textbf{5} and
+    \textbf{6} nodes.
+    \item<5-> The \textbf{comparison} between the performance of Hypergraphx and HGraph for motifs
+    of order \textbf{3} and \textbf{4}.
+    \item<6-> The runtime \textbf{benchmarks} for computing motif frequencies for orders \textbf{3
+    to 6}.
+\end{enumerate}
+\end{frame}
+
+\section{Performance Evaluation}
+\begin{frame}{Computer specifications}
+    \begin{itemize}
+        \item Two identical servers at DISI. 
+        \item Intel-compatible \texttt{x86\_64} virtual machine with one socket of
+        \textcolor{blue}{eight} physical cores clocked at 2.2 GHz.
+        \item \textcolor{blue}{94 GiB} of RAM.
+        \item OS: Ubuntu 20.04.6 LTS running the Linux 5.4.0-200-generic kernel.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Experimental setup}
+    \begin{itemize}
+        \item \textcolor{blue}{20} independent runs on the same dataset: took the
+        \textcolor{blue}{average}.
+        \item Hard time limit of 120 hours (5 days).
+        \item Exclusive use of the servers during all experiments. 
+        \item \textbf{29} undirected and \textbf{11} directed hypergraph datasets. 
+    \end{itemize}
+\end{frame}
+
+% \begin{frame}{Some results for undirected datasets, orders 3 and 4}
+%     \scriptsize
+%     \begin{table}[htbp]
+%   \centering
+%   \begin{tabular}{lrrrrrr}
+%     \toprule
+%  Dataset & HGX 3 & HGraph 3 & HGraph 3 M & HGX 4 & HGraph 4 & HGraph 4 M \\
+%     \midrule
+%  coauth-DBLP & 180.78 & 7.62 & 1.62 & 4\,065.78 & 120.12 & 24.52 \\
+%  congress-bills & 22.78 & 1.01 & 0.17 & 1\,663.78 & 57.12 & 8.12 \\
+%  contact-hs & 6.88 & 0.298 & 0.04 & 321.78 & 11.72 & 1.62 \\
+%  contact-sfhh-conference& 22.78 & 1.25 & 0.18 & 2\,103.78 & 78.12 & 11.32 \\
+%  dawn & 599.78 & 18.12 & 3.22 & 99\,424.78 & 2\,727.12 & 479.12 \\
+%  house-bills & 7.28 & 0.32 & 0.047 & 360.78 & 12.32 & 1.78 \\
+%  hypertext-conference & 3.08 & 0.122 & 0.019 & 127.58 & 3.62 & 0.57 \\
+%  science-gallery & 11.37 & 0.38 & 0.075 & 191.68 & 6.42 & 0.92 \\
+%  tags-ask-ubuntu & 379.78 & 15.32 & 2.95 & 97\,163.78 & 2\,759.12 & 706.12 \\
+%  threads-ask-ubuntu & 1\,019.78 & 25.62 & 8.52 & – & 7\,441.12 & 3\,272.12 \\
+%  threads-math-sx & 61\,626.78 & 1\,219.12 & 428.12 & – & * & * \\
+%  threads-stack-overflow & – & 23\,637.12 & 7\,956.12 & – & ** & ** \\
+%     \bottomrule
+%   \end{tabular}
+% \end{table}
+%     Unit of measure: seconds. 
+% \end{frame}
+
+\begin{frame}{Performance improvement for undirected datasets}
+    \begin{table}[htbp]
+    \centering
+    \begin{tabular}{crrrr}
+    \toprule
+    Order & AVG & AVG M & Max & Max M\\
+    \midrule
+    3 & 29 & 109 & 51 & 186 \\
+    4 & 37 & 147 & 54 & 224 \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+
+    \vspace{1em}
+
+    \textbf{4-node motifs}: HGraph is, on average, \textbf{\textcolor{blue}{\boldmath$147\times$}}
+    faster than Hypergraphx, up to \textbf{\textcolor{blue}{\boldmath$224\times$}}.
+
+    \vspace{1em}
+
+    \textbf{3-node motifs}: HGraph is, on average, \textbf{\textcolor{blue}{\boldmath$109\times$}}
+    faster than Hypergraphx, up to \textbf{\textcolor{blue}{\boldmath$186\times$}}.
+\end{frame}
+
+% \begin{frame}{Some results for directed datasets, orders 3 and 4}
+%     \scriptsize
+% \begin{table}[htbp]
+%   \centering
+%   \begin{tabular}{lrrrrrr}
+%     \toprule
+%     Dataset           & HGX 3 & HGraph 3 & HGraph 3 M & HGX 4 & HGraph 4 & HGraph 4 M \\
+%     \midrule
+%     bitcoin-2016      &   34.00  & 1.57   & 0.41    &  6\,828.11  & 290.12   &  49.00   \\
+    
+%     metabolic-iaf1260b&  0.01   &0.00036 &0.00086  &   0.22  & 0.0075 & 0.0022  \\
+%     metabolic-ijo1366 &  0.011  &0.00040 &0.00087  &   0.244 & 0.0085 & 0.0025  \\
+    
+%     citation-dm       &  0.328  & 0.011  &0.0032   &  18.21   & 0.62   & 0.12    \\
+%     citation-software &  0.409  & 0.014  &0.0042   &  25.54  & 0.79  & 0.168   \\
+    
+%     email-enron       & 0.0374  &0.00139 &0.00085  &   3.99  & 0.122 & 0.0256  \\
+%     email-eu          &   0.97  & 0.034  &0.0083   & 549.00     & 15.38  & 2.68    \\
+    
+%     qna-math          &    1.81 & 0.079  & 0.019   & 1\,664.90   & 59.01    & 11.60    \\
+%     \bottomrule
+%   \end{tabular}
+%   \label{tab:performance-directed-3-4}
+% \end{table}
+
+% Unit of measure: seconds. 
+% \end{frame}
+
+\begin{frame}{Performance improvement for directed datasets}
+    \begin{table}[htbp]
+    \centering
+    \begin{tabular}{crrrr}
+    \toprule
+    Order & AVG & AVG M & Max & Max M\\
+    \midrule
+    3 & 25 & 72 & 30 & 117 \\
+    4 & 29 & 140 & 36 & 205 \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+
+    \vspace{1em}
+
+    \textbf{4-node motifs}: HGraph is, on average, \textbf{\textcolor{blue}{\boldmath$140\times$}}
+    faster than Hypergraphx, up to \textbf{\textcolor{blue}{\boldmath$205\times$}}.
+
+    \vspace{1em}
+
+    \textbf{3-node motifs}: HGraph is, on average, \textbf{\textcolor{blue}{\boldmath$72\times$}}
+    faster than Hypergraphx, up to \textbf{\textcolor{blue}{\boldmath$117\times$}}.
+\end{frame}
+
+
+\begin{frame}{Some results for higher-order motifs of order 5 and 6}
+    \scriptsize
+    \begin{columns}[c] % align vertically centered
+        % Left column
+        \begin{column}{0.48\textwidth}
+            \begin{table}[htbp]
+              \centering
+              \begin{tabular}{lrr}
+                \toprule
+                Dataset                & HGraph 5 M & HGraph 6 M   \\
+                \midrule
+                coauth-DBLP            & 31\,076.89    &      **        \\
+                congress-bills         &  4\,796.81    &      **        \\
+                contact-hs             &    705.61     &    (F) 14\,249.42  \\
+                house-bills            &    753.18      &     (F) 24\,973.56 \\
+                house-committees       & 0.00047     &    0.00165     \\
+                hypertext-conference   &    234.87    &     38\,636.63 \\
+                NDC-substances         &    3.34     &      277.84  \\
+                ndc-classes            &  0.0027     &    0.0175    \\
+                malawi-village         &    1.864    &    118.49     \\
+                senate-bills           &    545.17      &    (F) 22\,142.48 \\
+                sfhh-conference        &   6.781     &       *     \\
+                threads-stack-overflow &     **      &      **       \\
+                \bottomrule
+              \end{tabular}
+              \caption*{\scriptsize Undirected datasets.}
+            \end{table}
+        \end{column}
+
+        % Right column
+        \begin{column}{0.48\textwidth}
+            \begin{table}[htbp]
+              \centering
+              \begin{tabular}{lrr}
+                \toprule
+                Dataset               & HGraph 5 M & HGraph 6 M \\
+                \midrule
+                bitcoin-2016          &      **      &      **      \\
+                metabolic-iaf1260b    &   0.0515   &       0.75     \\
+                metabolic-ijo1366     &   0.0559   &       0.89    \\
+                citation-dm           &    5.14    &      373.93   \\
+                citation-software     &    13.20    &    1\,923.32    \\
+                email-enron           &   2\,775.86  &       *     \\
+                email-eu              &   2\,005.65   &      *      \\
+                qna-math              &   27\,001.21    &     *      \\
+                \bottomrule
+              \end{tabular}
+              \caption*{\scriptsize Directed datasets.}
+            \end{table}
+        \end{column}
+    \end{columns}
+
+    \vspace{0.3em}
+    \centering
+    Unit of measure: \textcolor{blue}{seconds}.
+\end{frame}
+
+% \section{Brief algorithmic details}
+
+% \begin{frame}{Combinatorial algorithms}
+%     \begin{itemize}
+%         \item Visit (BFS, DFS): $O(size(\mathcal{H}))$. 
+%         \item Connectivity queries: $O(size(\mathcal{H}))$.
+%         \item Shortest path: 
+%             \begin{itemize}
+%                 \item Dijkstra: $O(size(\mathcal{H})\cdot\text{log}|V|)$
+%                 \item Bellman-Ford: $O(size(\mathcal{H})\cdot|V|)$
+%             \end{itemize}
+%     \end{itemize}
+% \end{frame}
+
+% \begin{frame}{Higher-order motifs algorithms}
+%     \begin{itemize}
+%         \item Motifs of order 5: $O(|E|^{3})$. 
+%         \item Motifs of order 6: $O(|E|^4)$. 
+%         \item Vertex-induced sub-hypergraph: $O(1)$. 
+%         \item Assignment of an isomorphism class: $O(1)$.
+%     \end{itemize}
+
+%  For every order of interest the complexity of the \textbf{ESU} algorithm must also be considered.
+% \end{frame}
+
+\section{Example motifs of order 5 and 6}
+
+\begin{frame}{Example patterns of higher-order motifs of order 5}
+    \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth,keepaspectratio]{motifs-5.JPG}
+    \end{figure}
+    Upper bound: 67\,108\,864.
+
+    Lower bound: 34\,953.
+\end{frame}
+
+\begin{frame}{Example patterns of higher-order motifs of order 6}
+    \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth,keepaspectratio]{motifs-6.JPG}
+\end{figure}
+
+    Upper bound: $\approx 1.44 \times 10^{17}$.
+    
+    Lower bound: $\approx 6.25 \times 10^{12}$.
+\end{frame}
+
+\begin{frame}[plain] \centering \vfill {\Huge \textbf{Thank you for your attention!}}
+\\ \vspace{1cm} {\Large Questions?} \vfill \end{frame}
+
+\backupbegin  % backup slides below are excluded from the total frame count
+
+\begin{frame}{Algorithmic details: combinatorial algorithms}
+    \begin{itemize}
+        \item Visits (DFS, BFS): $O(size(\mathcal{H}))$. 
+        \item Connectivity queries (CC, SCC): $O(size(\mathcal{H}))$. 
+        \item Bellman-Ford: $O(size(\mathcal{H})\cdot|V|)$. 
+        \item Dijkstra: $O(size(\mathcal{H})\cdot \text{log}|V|)$. 
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Algorithmic details: motif algorithms}
+    \begin{itemize}
+        \item Motifs of order 3: $O(|E|)$.
+        \item Motifs of order 4: $O(|E|^{2})$.
+        \item Motifs of order 5: $O(|E|^{3})$.
+        \item Motifs of order 6: $O(|E|^{4})$.
+    \end{itemize}
+
+    If used, in all the above complexities we must add the computation of the \textbf{ESU}
+    algorithm.
+\end{frame}
+
+\begin{frame}{Dataset details: undirected hypergraphs}
+    \begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Dataset & $N$ & $E_2$ & $E_3$ & $E_4$ & $E_5$ & $E_6$ \\
+    \midrule
+    coauth-DBLP & 1\,930\,378 & 693\,363 & 667\,291 & 419\,434 & 205\,970 & 93\,153 \\
+    
+    dawn & 2\,558 & 30\,991 & 41\,226 & 29\,829 & 15\,690 & 8\,247 \\
+
+    email-enron & 148 & 809 & 317 & 138 & 63 & 43 \\
+    email-eu & 1\,005 & 12\,753 & 4\,938 & 2\,294 & 1\,359 & 888 \\
+    
+    hospital-lyon & 75 & 1\,107 & 657 & 58 & 2 & 0 \\
+    
+    house-bills & 1\,494 & 7\,656 & 4\,369 & 3\,350 & 2\,607 & 2\,191 \\
+    
+    ndc-classes & 1\,161 & 297 & 121 & 125 & 94 & 75 \\
+    ndc-substances & 5\,556 & 1\,130 & 745 & 535 & 500 & 318 \\
+    
+    tags-ask-ubuntu & 3\,029 & 28\,138 & 52\,282 & 39\,158 & 25\,475 & 0 \\
+    tags-math-sx & 1\,629 & 25\,253 & 63\,870 & 50\,892 & 29\,244 & 0 \\
+    tags-stack-overflow & 49\,998 & 399\,051 & 1\,537\,702 & 1\,947\,542 & 1\,632\,759 & 0 \\
+    threads-stack-overflow & 2\,675\,969 & 5\,210\,916 & 2\,102\,208 & 787\,701 & 299\,172 &
+    114\,309 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\end{frame}
+
+\begin{frame}{Dataset details: directed hypergraphs}
+    \begin{table}[htbp]
+      \centering
+      \begin{tabular}{lrrrrrr}
+        \toprule
+        Dataset & $N$ & $E_2$ & $E_3$ & $E_4$ & $E_5$ & $E_6$ \\
+        \midrule
+        bitcoin-2014 & 1\,697\,625 & 368\,544 & 390\,109 & 212\,325 & 109\,789 & 35\,430 \\
+        bitcoin-2015 & 1\,961\,886 & 363\,796 & 345\,574 & 305\,799 & 129\,521 & 39\,401 \\
+        bitcoin-2016 & 2\,009\,978 & 456\,918 & 393\,508 & 224\,864 & 125\,289 & 36\,262 \\
+        citation-dm & 27\,164    &   887    & 3\,986   & 9\,047   & 12\,911  & 13\,106  \\
+        citation-software & 16\,555 & 1\,463 & 5\,108   & 9\,109   & 10\,340  & 8\,878   \\
+        email-enron       &   110     &   716    &   375    &   165    &    79    &    40    \\
+        email-eu          &   986     & 20\,094  & 7\,291   & 2\,987   & 1\,662   & 1\,063   \\
+        metabolic-iaf1260b & 1\,668   &   407    &   123    &   638    &   529    &   180    \\
+        metabolic-ijo1366  & 1\,805   &   431    &   129    &   686    &   581    &   196    \\
+        qna-math          & 34\,812   & 50\,572  & 21\,225  & 7\,365   & 2\,823   & 1\,343   \\
+        qna-server        &172\,330   &150\,818  &66\,652   &25\,141   &10\,166   &4\,495    \\
+        \bottomrule
+      \end{tabular}
+    \end{table}
+\end{frame}
+
+\backupend
+
+\end{document}
